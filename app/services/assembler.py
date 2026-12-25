@@ -303,6 +303,12 @@ def render(params: dict, cb=None, log=None) -> dict:
         if os.environ.get("UMUT_SAFE_MEMORY") == "1":
             # Filtre grafikleri tek iş parçacığında: bellek ve CPU patlamasını önler
             cmd += ["-filter_threads", "1", "-filter_complex_threads", "1"]
+            # ffmpeg'i düşük önceliğe al: uvicorn health-check'e zamanında yanıt versin
+            # (Render 0.15 CPU bütçesinde ffmpeg sunucuyu boğup instance'ı öldürüyordu)
+            import shutil
+            nice = shutil.which("nice")
+            if nice:
+                cmd = [nice, "-n", "19"] + cmd
         for group in inputs:
             cmd += group
         cmd += ["-filter_complex", ";".join(parts), "-map", "[vout]"]
