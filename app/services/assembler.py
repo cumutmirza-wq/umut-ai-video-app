@@ -60,10 +60,16 @@ def _encoder_args(kind: str, w: int, h: int) -> list[str]:
         return ["-c:v", "h264_qsv", "-preset", "medium",
                 "-b:v", f"{br}k", "-maxrate", f"{int(br * 1.5)}k",
                 "-bufsize", f"{br * 2}k"]
+    if os.environ.get("UMUT_SAFE_MEMORY") == "1":
+        # Bulut modu (512 MB RAM): düşük bellek + hızlı kodlama
+        return ["-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
+                "-threads", "2"]
     return ["-c:v", "libx264", "-preset", "medium", "-crf", "21"]
 
 
 def _choose_encoder(pref: str) -> str:
+    if os.environ.get("UMUT_SAFE_MEMORY") == "1":
+        return "x264"   # bulutta donanım kodlayıcı yok, sorgulamayı atla
     if pref == "x264":
         return "x264"
     qsv = env.probe_qsv()

@@ -8,3 +8,5 @@ services:
     envVars:
       - key: PYTHONUNBUFFERED
         value: "1"
+      - key: UMUT_SAFE_MEMORY
+        value: "1"
