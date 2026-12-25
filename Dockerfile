@@ -1,0 +1,25 @@
+# Umut AI Video — bulut sürümü (Hugging Face Spaces / Render.com)
+# Ücretsiz katmanda CPU ile kodlama yapar: h264_qsv bulunamazsa libx264'e düşer.
+FROM python:3.12-slim
+
+# ffmpeg + Türkçe karakterleri doğru gösteren fontlar
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        ffmpeg fonts-dejavu-core \
+    && rm -rf /var/lib/apt/lists/*
+
+# Hugging Face Spaces konteynerini uid 1000 ile çalıştırır — yetki sorunu olmasın
+RUN useradd -m -u 1000 user
+USER user
+ENV HOME=/home/user
+WORKDIR $HOME/app
+
+COPY --chown=user requirements-cloud.txt .
+RUN pip install --no-cache-dir --upgrade pip && \
+    pip install --no-cache-dir -r requirements-cloud.txt
+
+COPY --chown=user app ./app
+
+ENV PYTHONUNBUFFERED=1
+EXPOSE 7860
+# HF Spaces 7860, Render PORT değişkenini kullanır
+CMD uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-7860} --log-level info

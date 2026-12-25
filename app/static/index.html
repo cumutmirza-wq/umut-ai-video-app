@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Umut AI Video — Türkçe Video Üretim Stüdyosu</title>
+<meta name="description" content="Metinden ve fotoğraflardan Türkçe anlatımlı MP4 videolar oluşturun. Ücretsiz ve açık kaynak araçlarla.">
+<link rel="stylesheet" href="/static/style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='24' fill='%236d5efc'/><text x='50' y='68' font-size='48' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='bold'>U</text></svg>">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="logo">U</div>
+    <div class="brand-text">
+      <h1>Umut AI Video</h1>
+      <p>Türkçe video üretim stüdyosu</p>
+    </div>
+  </div>
+  <div class="chips" id="statusChips" aria-live="polite">
+    <span class="chip">Sistem kontrol ediliyor…</span>
+  </div>
+</header>
+
+<nav class="tabs" role="tablist">
+  <button class="tab active" data-tab="text" role="tab">✍️ <span>Metinden Video</span></button>
+  <button class="tab" data-tab="photos" role="tab">🖼️ <span>Fotoğraflardan Video</span></button>
+  <button class="tab" data-tab="videos" role="tab">🎬 <span>Videolarım</span></button>
+</nav>
+
+<main>
+
+<!-- ================= METİNDEN VİDEO ================= -->
+<section id="panel-text" class="panel active">
+
+  <div class="card">
+    <div class="card-head"><span class="step-num">1</span><h2>Anlatım Metni</h2></div>
+    <div class="grid-2">
+      <label class="field span2">
+        <span>Konu</span>
+        <input id="t-topic" type="text" placeholder="Örn: Van Gölü'nün oluşumu" autocomplete="off">
+      </label>
+      <label class="field">
+        <span>Hedef süre: <b id="t-sec-label">60 sn</b></span>
+        <input id="t-seconds" type="range" min="15" max="600" step="5" value="60">
+        <div class="range-hints"><i>15 sn</i><i>10 dk</i></div>
+      </label>
+      <label class="field">
+        <span>Ton</span>
+        <select id="t-tone">
+          <option value="bilgilendirici">Bilgilendirici</option>
+          <option value="motivasyonel">Motivasyonel</option>
+          <option value="hikaye">Hikâye (anlatı)</option>
+          <option value="enerjik">Enerjik ve hızlı</option>
+        </select>
+      </label>
+      <label class="field span2">
+        <span>Anahtar kelimeler <i>(virgülle ayırın, isteğe bağlı)</i></span>
+        <input id="t-keywords" type="text" placeholder="örn: tarih, coğrafya, kültür" autocomplete="off">
+      </label>
+    </div>
+    <div class="actions">
+      <button id="t-gen" class="btn primary">✨ Anlatım Metnini Oluştur</button>
+      <span class="hint" id="t-gen-hint">Yerel yapay zekâ ile üretir; kurulu değilse hazır Türkçe şablonlarla yazar.</span>
+    </div>
+    <label class="field">
+      <span>Anlatım metni <i>(düzenleyebilirsiniz)</i> — <b id="t-words">0 kelime</b></span>
+      <textarea id="t-text" rows="7" placeholder="Metni buraya yazabilir veya yukarıdaki düğmeyle oluşturabilirsiniz. Her paragraf ayrı bir slayt olur."></textarea>
+    </label>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><span class="step-num">2</span><h2>Görseller</h2>
+      <span class="badge" id="t-img-count">0 seçili</span>
+    </div>
+    <div class="src-row">
+      <span class="src-label">Görsel kaynağı</span>
+      <div class="seg" id="t-src">
+        <button type="button" data-v="ai" class="on">🎨 Yapay zekâ</button>
+        <button type="button" data-v="internet">🔍 İnternet</button>
+        <button type="button" data-v="hepsi">✨ İkisi</button>
+      </div>
+    </div>
+    <p class="src-hint">🎨 Yapay zekâ görselleri ücretsiz servis limiti nedeniyle <b>~45 saniye aralıkla</b> üretilir (en fazla 8 görsel, toplam ~6 dk). 🔍 İnternet kaynağı anında sonuç verir.</p>
+    <div class="actions">
+      <button id="t-search" class="btn">🔍 İnternette Görsel Ara</button>
+      <label class="btn ghost">📁 Fotoğraf Yükle<input id="t-files" type="file" accept="image/*" multiple hidden></label>
+      <button id="t-selectall" class="btn ghost">Tümünü seç</button>
+      <button id="t-clearsel" class="btn ghost">Seçimi temizle</button>
+    </div>
+    <p class="hint"><b>Görselleri siz aramak zorunda değilsiniz:</b> konuyu yazdığınız anda uygulama internette konunuza uygun ücretsiz görselleri (Wikipedia · Wikimedia Commons · Openverse) kendisi bulur ve seçer. İsterseniz elle değiştirebilir veya kendi fotoğrafınızı yükleyebilirsiniz.</p>
+    <div class="img-grid" id="t-grid"><div class="empty">Konuyu yazın — görseller otomatik olarak bulunacak.</div></div>
+  </div>
+
+  <div class="card" data-settings="text">
+    <div class="card-head"><span class="step-num">3</span><h2>Video Ayarları</h2></div>
+    <div class="settings-grid"></div>
+  </div>
+
+  <div class="card cta-card">
+    <button id="t-create" class="btn big primary">🎬 Videoyu Oluştur</button>
+    <p class="hint">Çıktı: MP4 · en fazla 10 dakika · 720p / 1080p</p>
+  </div>
+
+  <div class="card progress-card" id="t-progress" hidden>
+    <div class="card-head"><span class="step-num">▶</span><h2>Üretim Durumu</h2></div>
+    <div class="pbar"><div class="pfill" id="t-pfill"></div></div>
+    <div class="prow"><span id="t-pstep">Başlatılıyor…</span><b id="t-ppct">0%</b></div>
+    <pre class="logs" id="t-logs"></pre>
+    <div class="result" id="t-result" hidden></div>
+  </div>
+</section>
+
+<!-- ================= FOTOĞRAFLARDAN VİDEO ================= -->
+<section id="panel-photos" class="panel">
+
+  <div class="card">
+    <div class="card-head"><span class="step-num">1</span><h2>Fotoğraflarınız</h2>
+      <span class="badge" id="p-img-count">0 fotoğraf</span>
+    </div>
+    <div class="dropzone" id="p-drop">
+      <input id="p-files" type="file" accept="image/*" multiple hidden>
+      <div class="dz-inner">
+        <div class="dz-icon">🖼️</div>
+        <p><b>Fotoğrafları buraya sürükleyin</b> veya <u>cihazınızdan seçin</u></p>
+        <p class="hint">İsteğe bağlı: fotoğraf yüklemeseniz de olur — aşağıdaki <b>konuyu</b> yazın, görselleri uygulama internette kendisi bulsun. Yüklerseniz sırayı ↑ ↓ ile düzenleyin.</p>
+      </div>
+    </div>
+    <div class="photo-strip" id="p-strip"></div>
+    <div class="src-row" style="margin-top:16px">
+      <span class="src-label">Görsel kaynağı <i>(fotoğraf yüklenmezse)</i></span>
+      <div class="seg" id="p-src">
+        <button type="button" data-v="ai" class="on">🎨 Yapay zekâ</button>
+        <button type="button" data-v="internet">🔍 İnternet</button>
+        <button type="button" data-v="hepsi">✨ İkisi</button>
+      </div>
+    </div></div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><span class="step-num">2</span><h2>Anlatım <i>(isteğe bağlı)</i></h2></div>
+    <div class="grid-2">
+      <label class="field span2">
+        <span>Konu <i>(metni kendiniz yazabilir ya da ürettirebilirsiniz)</i></span>
+        <input id="p-topic" type="text" placeholder="Örn: Aile albümü — yaz tatili" autocomplete="off">
+      </label>
+      <label class="field span2">
+        <span>Anlatım metni <i>(boş bırakılırsa sadece müzikli slayt gösterisi olur)</i></span>
+        <textarea id="p-text" rows="5" placeholder="Metni buraya yazın…"></textarea>
+      </label>
+      <label class="field">
+        <span>Hedef süre (anlatısız modda): <b id="p-sec-label">60 sn</b></span>
+        <input id="p-seconds" type="range" min="15" max="600" step="5" value="60">
+        <div class="range-hints"><i>15 sn</i><i>10 dk</i></div>
+      </label>
+      <label class="field">
+        <span>Seslendirme hızı</span>
+        <select id="p-speed2" class="speed-select"></select>
+      </label>
+      <div class="field span2 actions" style="margin-top:0">
+        <button id="p-gen" class="btn">✨ Metni Oluştur</button>
+        <span class="hint">Metin boş bırakılırsa süre yalnızca fotoğraflara göre dağıtılır.</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" data-settings="photos">
+    <div class="card-head"><span class="step-num">3</span><h2>Video Ayarları</h2></div>
+    <div class="settings-grid"></div>
+  </div>
+
+  <div class="card cta-card">
+    <button id="p-create" class="btn big primary">🎬 Videoyu Oluştur</button>
+    <p class="hint">Fotoğraflarınız sırayla slayt olur; fotoğraf eklemediyseniz konuya göre internette görsel aranır. Anlatım varsa süre seslendirmeye göre ayarlanır.</p>
+  </div>
+
+  <div class="card progress-card" id="p-progress" hidden>
+    <div class="card-head"><span class="step-num">▶</span><h2>Üretim Durumu</h2></div>
+    <div class="pbar"><div class="pfill" id="p-pfill"></div></div>
+    <div class="prow"><span id="p-pstep">Başlatılıyor…</span><b id="p-ppct">0%</b></div>
+    <pre class="logs" id="p-logs"></pre>
+    <div class="result" id="p-result" hidden></div>
+  </div>
+</section>
+
+<!-- ================= VİDEOLARIM ================= -->
+<section id="panel-videos" class="panel">
+  <div class="card">
+    <div class="card-head"><span class="step-num">🎬</span><h2>Videolarım</h2>
+      <button id="v-refresh" class="btn ghost small">Yenile</button>
+    </div>
+    <div class="video-grid" id="v-grid"><div class="empty">Henüz video yok.</div></div>
+  </div>
+</section>
+
+</main>
+
+<footer class="footer">
+  <p><b>Umut AI Video</b> — tüm araçlar ücretsiz ve açıktır: Piper · Edge TTS · ffmpeg · Openverse · Wikimedia Commons · (isteğe bağlı) Ollama</p>
+  <p>Ücretli API anahtarı gerekmez. Videolarınız yalnızca bu bilgisayarda üretilir.</p>
+</footer>
+
+<div id="toast" class="toast" hidden></div>
+<script src="/static/app.js"></script>
+</body>
+</html>

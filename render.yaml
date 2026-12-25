@@ -1,0 +1,10 @@
+# Render.com — tek tıkla deploy yapılandırması
+services:
+  - type: web
+    name: umut-ai-video
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/status
+    envVars:
+      - key: PYTHONUNBUFFERED
+        value: "1"

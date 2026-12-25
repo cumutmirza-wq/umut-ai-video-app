@@ -1,0 +1,7 @@
+work/
+outputs/
+data/
+__pycache__/
+*.mp4
+*.zip
+*.pyc
