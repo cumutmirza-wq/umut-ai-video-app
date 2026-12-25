@@ -34,6 +34,29 @@ def index():
     return FileResponse(STATIC_DIR / "index.html")
 
 
+# PWA dosyaları kök yoldan servis edilir (manifest, servis çalışanı, ikonlar)
+_PWA_FILES = {
+    "manifest.json": "application/manifest+json",
+    "sw.js": "text/javascript; charset=utf-8",
+    "icon-192.png": "image/png",
+    "icon-512.png": "image/png",
+    "icon-maskable-512.png": "image/png",
+    "apple-touch-icon.png": "image/png",
+}
+
+
+@app.get("/{name}")
+def pwa_file(name: str):
+    """Yalnızca izin verilen PWA dosyalarını kök yoldan sunar."""
+    if name not in _PWA_FILES:
+        raise HTTPException(404, "Bulunamadı")
+    path = STATIC_DIR / name
+    if not path.exists():
+        raise HTTPException(404, "Bulunamadı")
+    headers = {"Service-Worker-Allowed": "/"} if name == "sw.js" else None
+    return FileResponse(path, media_type=_PWA_FILES[name], headers=headers)
+
+
 # ---------------------------------------------------------------------------
 # Sistem durumu
 # ---------------------------------------------------------------------------
@@ -158,8 +181,9 @@ def _run_job(job: jobs.Job, params: dict):
         need = max(8, min(20, len(paragraphs) if paragraphs else 12))
         source = params.get("image_source", "ai")
         if source == "ai":
-            need = min(need, 8)   # ücretsiz AI limiti: 45 sn/görsel → en fazla 8
-            job.set(4, f"Yapay zekâ görselleri üretiliyor: {query} (~6 dk)")
+            # Ücretsiz AI limiti (45 sn/görsel): kısa videoda az, uzun videoda en fazla 6
+            need = max(4, min(6, len(paragraphs) or 4))
+            job.set(4, f"Yapay zekâ görselleri üretiliyor: {query} (~{need * 45 // 60 + 1} dk)")
         else:
             job.set(4, f"Görseller aranıyor: {query}")
         found = images.collect_images(query, limit=need, source=source,

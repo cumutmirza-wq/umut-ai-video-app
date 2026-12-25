@@ -107,7 +107,7 @@ function settingsHTML(withSpeed) {
 function updateSearchButton() {
   const btn = $("#t-search");
   if (!btn) return;
-  const m = { ai: "🎨 Yapay Zekâ Görseli Üret (⏱ ~6 dk)",
+  const m = { ai: "🎨 Yapay Zekâ Görseli Üret (⏱ ~4 dk)",
               internet: "🔍 İnternette Görsel Ara",
               hepsi: "🔍 İkisini Birden Ara" };
   btn.textContent = m[state.text.src] || m.internet;
@@ -130,7 +130,7 @@ function bindSrc(sel, key) {
       if (topic.length >= 3 && !state.text.uploads.length) {
         if (state.text.src === "ai") {
           // AI ücretsiz limiti nedeniyle (45 sn/görsel) otomatik değil, bilinçli tetik
-          toast("Yapay zekâ görselleri hazır: “Üret” düğmesine basın (~6 dk)");
+          toast("Yapay zekâ görselleri hazır: “Üret” düğmesine basın (~4 dk)");
         } else {
           _autoQuery = "";
           searchImages({ auto: true });
@@ -233,13 +233,13 @@ async function searchImages(opts) {
 
   const btn = $("#t-search");
   const old = btn.textContent;
-  if (isAI) toast("🎨 Görseller yapay zekâ ile üretiliyor — ücretsiz limit nedeniyle ~45 sn aralıkla (en fazla ~6 dk)");
-  if (!auto) { btn.disabled = true; btn.textContent = isAI ? "🎨 Üretiliyor… (~6 dk)" : "⏳ Aranıyor…"; }
-  else { btn.textContent = isAI ? "🎨 Üretiliyor… (~6 dk)" : "⏳ Otomatik aranıyor…"; }
+  if (isAI) toast("🎨 Görseller yapay zekâ ile üretiliyor — ücretsiz limit nedeniyle ~45 sn aralıkla (en fazla ~4 dk)");
+  if (!auto) { btn.disabled = true; btn.textContent = isAI ? "🎨 Üretiliyor… (~4 dk)" : "⏳ Aranıyor…"; }
+  else { btn.textContent = isAI ? "🎨 Üretiliyor… (~4 dk)" : "⏳ Otomatik aranıyor…"; }
   try {
     const r = await api("/api/images/search", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ query, limit: isAI ? 8 : 16, source: state.text.src, fmt: state.text.fmt }),
+      body: JSON.stringify({ query, limit: isAI ? 6 : 16, source: state.text.src, fmt: state.text.fmt }),
     });
     _autoQuery = query;
     renderGrid(r.items);

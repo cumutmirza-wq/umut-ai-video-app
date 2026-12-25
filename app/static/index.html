@@ -6,6 +6,12 @@
 <title>Umut AI Video — Türkçe Video Üretim Stüdyosu</title>
 <meta name="description" content="Metinden ve fotoğraflardan Türkçe anlatımlı MP4 videolar oluşturun. Ücretsiz ve açık kaynak araçlarla.">
 <link rel="stylesheet" href="/static/style.css">
+<meta name="theme-color" content="#0d1020">
+<link rel="manifest" href="/manifest.json">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Umut AI Video">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='24' fill='%236d5efc'/><text x='50' y='68' font-size='48' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='bold'>U</text></svg>">
 </head>
 <body>
@@ -82,7 +88,7 @@
         <button type="button" data-v="hepsi">✨ İkisi</button>
       </div>
     </div>
-    <p class="src-hint">🎨 Yapay zekâ görselleri ücretsiz servis limiti nedeniyle <b>~45 saniye aralıkla</b> üretilir (en fazla 8 görsel, toplam ~6 dk). 🔍 İnternet kaynağı anında sonuç verir.</p>
+    <p class="src-hint">🎨 Yapay zekâ görselleri ücretsiz servis limiti nedeniyle <b>~45 saniye aralıkla</b> üretilir (en fazla 6 görsel, ~4 dk; kısa videolarda daha az). 🔍 İnternet kaynağı anında sonuç verir.</p>
     <div class="actions">
       <button id="t-search" class="btn">🔍 İnternette Görsel Ara</button>
       <label class="btn ghost">📁 Fotoğraf Yükle<input id="t-files" type="file" accept="image/*" multiple hidden></label>
@@ -203,5 +209,11 @@
 
 <div id="toast" class="toast" hidden></div>
 <script src="/static/app.js"></script>
+<script>
+/* PWA: uygulama olarak kurulum (Ana Ekrana Ekle) için servis çalışanı */
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("/sw.js").catch(() => {});
+}
+</script>
 </body>
 </html>

@@ -309,7 +309,7 @@ def search_images(query: str, limit: int = 12, log=None) -> list[dict]:
 # eklenebilir; anahtar gelene kadar varsayılan bu ücretsiz kaynaktır.
 AI_ENDPOINT = "https://image.pollinations.ai/prompt/"
 AI_MIN_INTERVAL = 46.0   # ücretsiz ağ limiti: 45 sn'de 1 görsel
-AI_MAX_PER_CALL = 8      # tek çağrıda en fazla (≈6 dk)
+AI_MAX_PER_CALL = 6      # tek çağrıda en fazla (≈4 dk)
 
 _last_ai_at = 0.0
 
