@@ -328,6 +328,9 @@ def render(params: dict, cb=None, log=None) -> dict:
     out_path = out_dir / f"umut_{stamp}_{safe_fmt}_{res}p.mp4"
 
     cb_safe(52, "Video kodlanıyor")
+    _b0 = _mem_mb()
+    if _b0 is not None:
+        print(f"[BELLEK] kodlama öncesi uygulama {_b0} MB · {n_slides} slayt", flush=True)
     err_log = Path(params["work_dir"]) / "ffmpeg_error.log"
     result = _run_ffmpeg(build_cmd(kind), total_duration, cb_safe, log_safe, err_log)
     if result != 0 and kind == "qsv":
@@ -403,14 +406,16 @@ def _run_ffmpeg(cmd: list[str], total: float, cb_safe, log_safe, err_log: Path) 
                     if mark > last_mark and mark > 0:
                         last_mark = mark
                         log_safe(f"Video kodlanıyor: %{min(int(pct * 100), 100)}")
-                    # OOM teşhisi: her ~15 sn'de bir bellek kullanımı
+                    # OOM teşhisi: her ~15 sn'de bir bellek kullanımı (stdout = Render logları)
                     now = time.time()
                     if now - last_mem > 15:
                         last_mem = now
                         py = _mem_mb()
                         ff = _mem_mb(proc.pid)
                         if py is not None or ff is not None:
-                            log_safe(f"Bellek: uygulama {py or '?'} MB · video {ff or '?'} MB")
+                            msg = f"[BELLEK] uygulama {py or '?'} MB · ffmpeg {ff or '?'} MB"
+                            log_safe(msg)
+                            print(msg, flush=True)
             elif line == "progress=end":
                 cb_safe(97, "Video kodlanıyor")
         proc.wait(timeout=30)
