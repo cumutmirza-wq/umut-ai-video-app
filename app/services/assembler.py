@@ -63,8 +63,8 @@ def _encoder_args(kind: str, w: int, h: int) -> list[str]:
     if os.environ.get("UMUT_SAFE_MEMORY") == "1":
         # Bulut modu (0.1 CPU / 512 MB): en hızlı kodlama + minimum bellek
         return ["-c:v", "libx264", "-preset", "ultrafast", "-crf", "26",
-                "-threads", "2", "-x264-params",
-                "rc-lookahead=10:sync-lookahead=0:sliced-threads=0"]
+                "-tune", "stillimage", "-threads", "2",
+                "-x264-params", "rc-lookahead=10:sync-lookahead=0:sliced-threads=0"]
     return ["-c:v", "libx264", "-preset", "medium", "-crf", "21"]
 
 
@@ -303,7 +303,9 @@ def render(params: dict, cb=None, log=None) -> dict:
         else:
             cmd += ["-an"]
         cmd += _encoder_args(enc, w, h)
-        cmd += ["-r", str(FPS), "-pix_fmt", "yuv420p",
+        # Bulutta CPU kısıtlı: slayt videosu için 24 fps yeterli ve %20 daha hızlı
+        fps = 24 if os.environ.get("UMUT_SAFE_MEMORY") == "1" else FPS
+        cmd += ["-r", str(fps), "-pix_fmt", "yuv420p",
                 "-movflags", "+faststart", str(out_path)]
         return cmd
 
