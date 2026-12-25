@@ -11,6 +11,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 RUN useradd -m -u 1000 user
 USER user
 ENV HOME=/home/user
+# pip --user kurulumu .local/bin içine yapar; çalıştırılabilirler PATH'te olmalı
+ENV PATH=/home/user/.local/bin:$PATH
 WORKDIR $HOME/app
 
 COPY --chown=user requirements-cloud.txt .
