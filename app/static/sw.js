@@ -1,5 +1,5 @@
 /* Umut AI Video — bulut/yerel uygulama için servis çalışanı (çevrimdışı destek) */
-const CACHE = "umut-app-v2";
+const CACHE = "umut-app-v3";
 const ASSETS = [
   "/",
   "/manifest.json",
@@ -32,6 +32,20 @@ self.addEventListener("fetch", (e) => {
   // Büyük dosyalar (MP4, ZIP) önbelleğe alınmaz
   const u = e.request.url.toLowerCase();
   if (u.includes(".zip") || u.includes(".mp4")) return;
+  // Sayfa/JS/CSS her zaman sunucudan: eski arayüz önbellekte kalmasın
+  const isUI = e.request.mode === "navigate" || /\.(js|css|html)$/.test(u) || u.endsWith(location.pathname);
+  if (isUI) {
+    e.respondWith(
+      fetch(e.request).then((res) => {
+        if (res && res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE).then((c) => c.put(e.request, copy)).catch(() => {});
+        }
+        return res;
+      }).catch(() => caches.match(e.request).then((m) => m || caches.match("/")))
+    );
+    return;
+  }
   e.respondWith(
     fetch(e.request)
       .then((res) => {

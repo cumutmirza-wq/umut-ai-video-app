@@ -27,6 +27,15 @@ for d in (env.OUTPUT_DIR, env.WORK_DIR, UPLOAD_DIR, images.PREVIEW_DIR, env.VOIC
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
 
+@app.middleware("http")
+async def _no_stale_ui(request, call_next):
+    """Arayüz hiçbir zaman önbellekte eski kalmasın — her açılış taze gelsin."""
+    resp = await call_next(request)
+    if request.url.path.endswith((".html", ".js", ".css", ".json")) or request.url.path == "/":
+        resp.headers["Cache-Control"] = "no-cache, must-revalidate"
+    return resp
+
+
 # ---------------------------------------------------------------------------
 # Sayfa
 # ---------------------------------------------------------------------------
