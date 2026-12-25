@@ -61,9 +61,10 @@ def _encoder_args(kind: str, w: int, h: int) -> list[str]:
                 "-b:v", f"{br}k", "-maxrate", f"{int(br * 1.5)}k",
                 "-bufsize", f"{br * 2}k"]
     if os.environ.get("UMUT_SAFE_MEMORY") == "1":
-        # Bulut modu (512 MB RAM): düşük bellek + hızlı kodlama
-        return ["-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
-                "-threads", "2"]
+        # Bulut modu (0.1 CPU / 512 MB): en hızlı kodlama + minimum bellek
+        return ["-c:v", "libx264", "-preset", "ultrafast", "-crf", "26",
+                "-threads", "2", "-x264-params",
+                "rc-lookahead=10:sync-lookahead=0:sliced-threads=0"]
     return ["-c:v", "libx264", "-preset", "medium", "-crf", "21"]
 
 
@@ -357,6 +358,7 @@ def _run_ffmpeg(cmd: list[str], total: float, cb_safe, log_safe, err_log: Path) 
             creationflags=CREATE_NO_WINDOW,
         )
         start = time.time()
+        last_mark = -1
         for line in proc.stdout:
             line = line.strip()
             if line.startswith("out_time_us=") or line.startswith("out_time_ms="):
@@ -367,6 +369,10 @@ def _run_ffmpeg(cmd: list[str], total: float, cb_safe, log_safe, err_log: Path) 
                 if total > 0 and us >= 0:
                     pct = min(us / 1e6 / total, 1.0)
                     cb_safe(52 + int(pct * 46), "Video kodlanıyor")
+                    mark = int(pct * 4)   # her %25'te bir güven veren log
+                    if mark > last_mark and mark > 0:
+                        last_mark = mark
+                        log_safe(f"Video kodlanıyor: %{min(int(pct * 100), 100)}")
             elif line == "progress=end":
                 cb_safe(97, "Video kodlanıyor")
         proc.wait(timeout=30)
