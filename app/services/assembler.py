@@ -354,6 +354,19 @@ def render(params: dict, cb=None, log=None) -> dict:
     }
 
 
+def _mem_mb(pid: int | None = None) -> float | None:
+    """Linux'ta süreç RSS'ini MB döndürür (Windows'ta None)."""
+    try:
+        path = f"/proc/{pid or 'self'}/status"
+        with open(path, "r", encoding="utf-8", errors="replace") as f:
+            for line in f:
+                if line.startswith("VmRSS:"):
+                    return round(int(line.split()[1]) / 1024, 0)
+    except Exception:
+        return None
+    return None
+
+
 def _run_ffmpeg(cmd: list[str], total: float, cb_safe, log_safe, err_log: Path) -> int:
     """ffmpeg'ı ilerleme çıktısıyla çalıştırır."""
     stderr_f = open(err_log, "w", encoding="utf-8", errors="replace")
@@ -369,6 +382,7 @@ def _run_ffmpeg(cmd: list[str], total: float, cb_safe, log_safe, err_log: Path) 
         )
         start = time.time()
         last_mark = -1
+        last_mem = 0.0
         for line in proc.stdout:
             line = line.strip()
             if line.startswith("out_time_us=") or line.startswith("out_time_ms="):
@@ -383,6 +397,14 @@ def _run_ffmpeg(cmd: list[str], total: float, cb_safe, log_safe, err_log: Path) 
                     if mark > last_mark and mark > 0:
                         last_mark = mark
                         log_safe(f"Video kodlanıyor: %{min(int(pct * 100), 100)}")
+                    # OOM teşhisi: her ~15 sn'de bir bellek kullanımı
+                    now = time.time()
+                    if now - last_mem > 15:
+                        last_mem = now
+                        py = _mem_mb()
+                        ff = _mem_mb(proc.pid)
+                        if py is not None or ff is not None:
+                            log_safe(f"Bellek: uygulama {py or '?'} MB · video {ff or '?'} MB")
             elif line == "progress=end":
                 cb_safe(97, "Video kodlanıyor")
         proc.wait(timeout=30)
