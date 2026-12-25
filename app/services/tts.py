@@ -162,7 +162,7 @@ def synthesize(text: str, work_dir: str | Path, backend: str = "auto",
             if wav_duration(final) < 0.2:
                 raise RuntimeError("Seslendirme çok kısa geldi")
             if log:
-                log(f"Seslendirme tamamlandı ({BACKEND_LABELS.get(be, be)})")
+                log("Seslendirme tamamlandı")
             return final, be
         except Exception as exc:  # sıradaki arka uca geç
             errors.append(f"{be}: {exc}")

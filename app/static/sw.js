@@ -1,5 +1,5 @@
 /* Umut AI Video — bulut/yerel uygulama için servis çalışanı (çevrimdışı destek) */
-const CACHE = "umut-app-v1";
+const CACHE = "umut-app-v2";
 const ASSETS = [
   "/",
   "/manifest.json",

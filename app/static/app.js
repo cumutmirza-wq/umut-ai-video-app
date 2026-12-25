@@ -45,14 +45,11 @@ async function loadStatus() {
   try {
     const s = await api("/api/status");
     const chips = [];
-    if (s.gpu) chips.push({ t: "🎮 " + s.gpu, c: "ok" });
-    if (s.qsv && s.qsv.available) chips.push({ t: "⚡ Intel QSV hazır", c: "ok" });
-    else chips.push({ t: "💻 Yazılım kodlama", c: "" });
-    const names = (s.tts || []).map(b => b.id === "piper" ? "Piper" : b.id === "edge" ? "Edge TTS" : "Yerel ses");
-    if (names.length) chips.push({ t: "🎙 " + names.join(" · "), c: "ok" });
-    else chips.push({ t: "🎙 Seslendirme kurulu değil", c: "warn" });
-    if (s.ollama && s.ollama.available) chips.push({ t: "🧠 Yerel LLM: " + (s.ollama.models[0] || ""), c: "ok" });
-    chips.push({ t: "⏳ 10 dk'ya kadar", c: "" });
+    if (s.qsv && s.qsv.available) chips.push({ t: "⚡ Hızlandırma açık", c: "ok" });
+    const ttsOk = (s.tts || []).length > 0;
+    chips.push(ttsOk ? { t: "🎙 Seslendirme hazır", c: "ok" }
+                     : { t: "🎙 Seslendirme hazırlanıyor", c: "warn" });
+    chips.push({ t: "⏳ 10 dakikaya kadar", c: "" });
     box.innerHTML = chips.map(c => `<span class="chip ${c.c}">${escapeHtml(c.t)}</span>`).join("");
   } catch (e) {
     box.innerHTML = `<span class="chip warn">Sistem durumu okunamadı</span>`;
@@ -86,16 +83,10 @@ function settingsHTML(withSpeed) {
       <option value="normal" selected>Normal</option>
       <option value="hizli">Hızlı</option>
     </select></label>` : ""}
-  <label class="field"><span>Kodlayıcı</span>
-    <select data-key="encoder">
-      <option value="auto">Otomatik (önerilen)</option>
-      <option value="qsv">Intel GPU hızlandırma (QSV)</option>
-      <option value="x264">Yazılım (libx264)</option>
-    </select></label>
   <label class="field"><span>Arka plan müziği</span>
     <select data-key="music">
-      <option value="uretilen">Üretilen müzik (yerel, telifsiz)</option>
-      <option value="dosya">Kendi müzik dosyam</option>
+      <option value="uretilen">Arka plan müziği (otomatik)</option>
+      <option value="dosya">Kendi müziğim</option>
       <option value="yok">Müzik yok</option>
     </select>
     <input type="file" accept="audio/*" class="file-inline" data-key="music_file"></label>
@@ -185,7 +176,7 @@ async function generateNarration(prefix) {
     $("#" + prefix + "-text").value = r.text;
     updateWords(prefix);
     toast(r.generator === "ollama"
-      ? "Anlatım yerel yapay zekâ ile üretildi ✍️"
+      ? "Anlatım oluşturuldu ✍️"
       : "Anlatım hazır — dilediğiniz gibi düzenleyebilirsiniz ✍️");
     // Metin üretilir üretilmez konuya uygun görseller de kendiliğinden bulunsun
     // (Yapay zekâ kaynağı yavaş olduğu için yalnızca internet kaynağında otomatik)
@@ -468,12 +459,11 @@ function showResult(prefix, res) {
   box.hidden = false;
   const mb = (res.size / 1048576).toFixed(1);
   const mins = Math.floor(res.duration / 60), secs = Math.round(res.duration % 60);
-  const enc = res.encoder === "qsv" ? "Intel QSV (GPU)" : "libx264 (CPU)";
   box.innerHTML = `
     <video controls src="/api/jobs/${currentJobId(prefix)}/download"></video>
     <div class="row">
-      <a class="btn primary" href="/api/jobs/${currentJobId(prefix)}/download" download="${escapeHtml(res.name)}">⬇️ MP4 İndir</a>
-      <span class="meta">${mins}:${String(secs).padStart(2, "0")} · ${res.resolution} · ${mb} MB · ${enc} · ${res.slides} slayt</span>
+      <a class="btn primary" href="/api/jobs/${currentJobId(prefix)}/download" download="${escapeHtml(res.name)}">⬇️ Videoyu İndir</a>
+      <span class="meta">${mins}:${String(secs).padStart(2, "0")} · ${res.resolution} · ${mb} MB · ${res.slides} slayt</span>
     </div>`;
 }
 let _jobIds = {};

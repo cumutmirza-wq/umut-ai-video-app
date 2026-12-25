@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Umut AI Video — Türkçe Video Üretim Stüdyosu</title>
-<meta name="description" content="Metinden ve fotoğraflardan Türkçe anlatımlı MP4 videolar oluşturun. Ücretsiz ve açık kaynak araçlarla.">
+<meta name="description" content="Metinden ve fotoğraflardan Türkçe anlatımlı videolar oluşturun. Ücretsizdir.">
 <link rel="stylesheet" href="/static/style.css">
 <meta name="theme-color" content="#0d1020">
 <link rel="manifest" href="/manifest.json">
@@ -68,7 +68,7 @@
     </div>
     <div class="actions">
       <button id="t-gen" class="btn primary">✨ Anlatım Metnini Oluştur</button>
-      <span class="hint" id="t-gen-hint">Yerel yapay zekâ ile üretir; kurulu değilse hazır Türkçe şablonlarla yazar.</span>
+      <span class="hint" id="t-gen-hint">Yapay zekâ ile yazar; kullanılamazsa hazır Türkçe şablonlarla doldurur.</span>
     </div>
     <label class="field">
       <span>Anlatım metni <i>(düzenleyebilirsiniz)</i> — <b id="t-words">0 kelime</b></span>
@@ -95,7 +95,7 @@
       <button id="t-selectall" class="btn ghost">Tümünü seç</button>
       <button id="t-clearsel" class="btn ghost">Seçimi temizle</button>
     </div>
-    <p class="hint"><b>Görselleri siz aramak zorunda değilsiniz:</b> konuyu yazdığınız anda uygulama internette konunuza uygun ücretsiz görselleri (Wikipedia · Wikimedia Commons · Openverse) kendisi bulur ve seçer. İsterseniz elle değiştirebilir veya kendi fotoğrafınızı yükleyebilirsiniz.</p>
+    <p class="hint"><b>Görselleri siz aramak zorunda değilsiniz:</b> konuyu yazdığınız anda uygulama internette konunuza uygun ücretsiz görselleri kendisi bulur ve seçer. İsterseniz elle değiştirebilir veya kendi fotoğrafınızı yükleyebilirsiniz.</p>
     <div class="img-grid" id="t-grid"><div class="empty">Konuyu yazın — görseller otomatik olarak bulunacak.</div></div>
   </div>
 
@@ -106,7 +106,7 @@
 
   <div class="card cta-card">
     <button id="t-create" class="btn big primary">🎬 Videoyu Oluştur</button>
-    <p class="hint">Çıktı: MP4 · en fazla 10 dakika · 720p / 1080p</p>
+    <p class="hint">Çıktı: Video · en fazla 10 dakika · 720p / 1080p</p>
   </div>
 
   <div class="card progress-card" id="t-progress" hidden>
@@ -203,8 +203,8 @@
 </main>
 
 <footer class="footer">
-  <p><b>Umut AI Video</b> — tüm araçlar ücretsiz ve açıktır: Piper · Edge TTS · ffmpeg · Openverse · Wikimedia Commons · (isteğe bağlı) Ollama</p>
-  <p>Ücretli API anahtarı gerekmez. Videolarınız yalnızca bu bilgisayarda üretilir.</p>
+  <p><b>Umut AI Video</b> — tamamen ücretsizdir.</p>
+  <p>Videolarınız yalnızca bu cihazda üretilir; hiçbir ücret ödemezsiniz.</p>
 </footer>
 
 <div id="toast" class="toast" hidden></div>

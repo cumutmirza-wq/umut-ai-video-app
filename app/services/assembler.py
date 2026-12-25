@@ -289,7 +289,7 @@ def render(params: dict, cb=None, log=None) -> dict:
     # ---------------------------------------------------------------- 5) Kodlama
     encoder_pref = params.get("encoder", "auto")
     kind = _choose_encoder(encoder_pref)
-    log_safe(f"Kodlayıcı: {'Intel QSV (donanım)' if kind == 'qsv' else 'libx264 (yazılım)'}")
+    log_safe("Video hazırlanıyor")
 
     def build_cmd(enc: str) -> list[str]:
         ff = env.ffmpeg_path()
@@ -317,7 +317,7 @@ def render(params: dict, cb=None, log=None) -> dict:
     err_log = Path(params["work_dir"]) / "ffmpeg_error.log"
     result = _run_ffmpeg(build_cmd(kind), total_duration, cb_safe, log_safe, err_log)
     if result != 0 and kind == "qsv":
-        log_safe("QSV kodlama başarısız oldu, yazılım kodlayıcısına (libx264) geçiliyor...")
+        log_safe("Donanım hızlandırma kullanılamadı, standart yöntemle devam ediliyor...")
         kind = "x264"
         result = _run_ffmpeg(build_cmd(kind), total_duration, cb_safe, log_safe, err_log)
     if result != 0:
@@ -326,7 +326,7 @@ def render(params: dict, cb=None, log=None) -> dict:
             tail = err_log.read_text(encoding="utf-8", errors="replace")[-800:]
         except Exception:
             pass
-        raise RuntimeError(f"ffmpeg kodlaması başarısız oldu (kod {result}). {tail}")
+        raise RuntimeError(f"Video oluşturulamadı (hata kodu {result}). {tail}")
 
     if not out_path.exists() or out_path.stat().st_size < 1000:
         raise RuntimeError("Çıktı dosyası oluşturulamadı")

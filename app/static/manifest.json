@@ -1,7 +1,7 @@
 {
   "name": "Umut AI Video — Türkçe Video Üretim Stüdyosu",
   "short_name": "Umut AI Video",
-  "description": "Metinden ve fotoğraflardan Türkçe anlatımlı MP4 videolar oluşturun. Ücretsiz, açık kaynak.",
+  "description": "Metinden ve fotoğraflardan Türkçe anlatımlı videolar oluşturun. Ücretsizdir.",
   "lang": "tr",
   "dir": "ltr",
   "start_url": "./",
