@@ -63,8 +63,8 @@ def _encoder_args(kind: str, w: int, h: int) -> list[str]:
     if os.environ.get("UMUT_SAFE_MEMORY") == "1":
         # Bulut modu (0.1 CPU / 512 MB): en hızlı kodlama + minimum bellek
         return ["-c:v", "libx264", "-preset", "ultrafast", "-crf", "26",
-                "-tune", "stillimage", "-threads", "2",
-                "-x264-params", "rc-lookahead=10:sync-lookahead=0:sliced-threads=0"]
+                "-tune", "stillimage", "-threads", "1",
+                "-x264-params", "rc-lookahead=5:sync-lookahead=0:sliced-threads=0:ref=1"]
     return ["-c:v", "libx264", "-preset", "medium", "-crf", "21"]
 
 

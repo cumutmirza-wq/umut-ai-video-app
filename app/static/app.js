@@ -430,7 +430,14 @@ async function pollJob(prefix, id) {
   const timer = setInterval(async () => {
     let j;
     try { j = await api("/api/jobs/" + id); }
-    catch (e) { clearInterval(timer); btn.disabled = false; toast(e.message, true); return; }
+    catch (e) {
+      clearInterval(timer); btn.disabled = false;
+      const m = e.message || "";
+      toast(/404|bulunamad/i.test(m)
+        ? "⚠️ Sunucu yeniden başladı — video kayboldu. Lütfen tekrar oluşturun."
+        : m, true);
+      return;
+    }
 
     fill.style.width = (j.progress || 0) + "%";
     step.textContent = j.step || "";

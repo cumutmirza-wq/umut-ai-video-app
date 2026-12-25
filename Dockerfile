@@ -22,6 +22,8 @@ RUN pip install --no-cache-dir --upgrade pip && \
 COPY --chown=user app ./app
 
 ENV PYTHONUNBUFFERED=1
+# glibc bellek havuzlarını sınırla — 512 MB RAM'de taşmayı önler
+ENV MALLOC_ARENA_MAX=2
 EXPOSE 7860
 # HF Spaces 7860, Render PORT değişkenini kullanır
 CMD uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-7860} --log-level info

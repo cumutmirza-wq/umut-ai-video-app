@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import json
+import os
 import re
+import threading
 import time
 from pathlib import Path
 
@@ -156,7 +158,7 @@ def split_paragraphs(text: str) -> list[str]:
 # Video oluşturma işi
 # ---------------------------------------------------------------------------
 
-def _run_job(job: jobs.Job, params: dict):
+def _run_job_impl(job: jobs.Job, params: dict):
     def cb(progress: int, step: str):
         job.set(progress, step)
 
@@ -306,6 +308,19 @@ async def create_job(
 
     job = jobs.start(lambda j: _run_job_with_workdir(j, params))
     return {"job_id": job.id}
+
+
+# Bulutta bellek yetersiz (512 MB): aynı anda tek video kodlansın
+_RENDER_LOCK = threading.Lock()
+
+
+def _run_job(job: jobs.Job, params: dict):
+    if os.environ.get("UMUT_SAFE_MEMORY") == "1":
+        job.set(1, "Sırada bekliyor — bulutta aynı anda tek video kodlanır")
+        with _RENDER_LOCK:
+            _run_job_impl(job, params)
+    else:
+        _run_job_impl(job, params)
 
 
 def _run_job_with_workdir(job: jobs.Job, params: dict):
