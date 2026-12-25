@@ -210,8 +210,9 @@ def render(params: dict, cb=None, log=None) -> dict:
                 img = ImageOps.exif_transpose(img)
                 if img.mode != "RGB":
                     img = img.convert("RGB")
-                if max(img.size) > 2600:
-                    img.thumbnail((2600, 2600), Image.LANCZOS)
+                if max(img.size) > (1600 if os.environ.get("UMUT_SAFE_MEMORY") == "1" else 2600):
+                    lim = 1600 if os.environ.get("UMUT_SAFE_MEMORY") == "1" else 2600
+                    img.thumbnail((lim, lim), Image.LANCZOS)
                 img.save(dest, "JPEG", quality=90, optimize=True)
             except Exception as exc:
                 raise RuntimeError(f"Görsel işlenemedi ({src.name}): {exc}") from exc
@@ -241,8 +242,12 @@ def render(params: dict, cb=None, log=None) -> dict:
     # ---------------------------------------------------------------- 4) Filtre grafiği
     cb_safe(50, "Video akışı kuruluyor")
     parts: list[str] = []
-    frames_list = [max(1, int(round(d * FPS))) for d in durations]
-    w2, h2 = _even(w * 1.6), _even(h * 1.6)
+    safe = os.environ.get("UMUT_SAFE_MEMORY") == "1"
+    # Bulutta Bellek: zoom max 1.10 olduğu için 1.6x yerine 1.15x ara boyut yeterli
+    zoom_mult = 1.15 if safe else 1.6
+    fps_out = 24 if safe else FPS
+    frames_list = [max(1, int(round(d * fps_out))) for d in durations]
+    w2, h2 = _even(w * zoom_mult), _even(h * zoom_mult)
 
     for i, nfr in enumerate(frames_list):
         if i % 2 == 0:
@@ -254,7 +259,7 @@ def render(params: dict, cb=None, log=None) -> dict:
             f"[{idx}:v]scale={w2}:{h2}:force_original_aspect_ratio=increase,"
             f"crop={w2}:{h2},"
             f"zoompan=z='{zexpr}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':"
-            f"d={nfr}:s={w}x{h}:fps={FPS},setsar=1,format=yuv420p[v{i}]"
+            f"d={nfr}:s={w}x{h}:fps={fps_out},setsar=1,format=yuv420p[v{i}]"
         )
     parts.append("".join(f"[v{i}]" for i in range(n_slides)) +
                  f"concat=n={n_slides}:v=1:a=0[vout]")
@@ -295,6 +300,9 @@ def render(params: dict, cb=None, log=None) -> dict:
         ff = env.ffmpeg_path()
         cmd = [ff, "-y", "-hide_banner", "-loglevel", "error",
                "-progress", "pipe:1", "-nostats"]
+        if os.environ.get("UMUT_SAFE_MEMORY") == "1":
+            # Filtre grafikleri tek iş parçacığında: bellek ve CPU patlamasını önler
+            cmd += ["-filter_threads", "1", "-filter_complex_threads", "1"]
         for group in inputs:
             cmd += group
         cmd += ["-filter_complex", ";".join(parts), "-map", "[vout]"]
