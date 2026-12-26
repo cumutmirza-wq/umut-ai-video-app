@@ -354,7 +354,7 @@ _RENDER_LOCK = threading.Lock()
 
 
 def _run_job(job: jobs.Job, params: dict):
-    if os.environ.get("UMUT_SAFE_MEMORY") == "1":
+    if assembler._safe_memory():
         job.set(1, "Sırada bekliyor — bulutta aynı anda tek video kodlanır")
         with _RENDER_LOCK:
             _run_job_impl(job, params)

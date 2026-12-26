@@ -53,6 +53,25 @@ def _even(v: float) -> int:
     return int(round(v / 2.0)) * 2
 
 
+def _safe_memory() -> bool:
+    """Bulut güvenli modu: env değişkeni ya da düşük bellek tespiti.
+
+    UMUT_SAFE_MEMORY=1 yoksa bile 1 GB altı boş RAM bulunan sunucularda
+    (Render free = 512 MB) otomatik olarak devreye girer — böylece env
+    unutulsa bile ffmpeg 466 MB'a çıkıp instance'ı öldüremez.
+    """
+    if _safe_memory():
+        return True
+    try:
+        with open("/proc/meminfo", "r", encoding="utf-8", errors="replace") as f:
+            for line in f:
+                if line.startswith("MemAvailable:"):
+                    return int(line.split()[1]) < 1_000_000  # kB → < ~1 GB
+    except Exception:
+        return False
+    return False
+
+
 def _encoder_args(kind: str, w: int, h: int) -> list[str]:
     big = w * h >= 1600 * 900
     if kind == "qsv":
@@ -60,7 +79,7 @@ def _encoder_args(kind: str, w: int, h: int) -> list[str]:
         return ["-c:v", "h264_qsv", "-preset", "medium",
                 "-b:v", f"{br}k", "-maxrate", f"{int(br * 1.5)}k",
                 "-bufsize", f"{br * 2}k"]
-    if os.environ.get("UMUT_SAFE_MEMORY") == "1":
+    if _safe_memory():
         # Bulut modu (0.1 CPU / 512 MB): en hızlı kodlama + minimum bellek
         return ["-c:v", "libx264", "-preset", "ultrafast", "-crf", "26",
                 "-tune", "stillimage", "-threads", "1",
@@ -69,7 +88,7 @@ def _encoder_args(kind: str, w: int, h: int) -> list[str]:
 
 
 def _choose_encoder(pref: str) -> str:
-    if os.environ.get("UMUT_SAFE_MEMORY") == "1":
+    if _safe_memory():
         return "x264"   # bulutta donanım kodlayıcı yok, sorgulamayı atla
     if pref == "x264":
         return "x264"
@@ -210,8 +229,8 @@ def render(params: dict, cb=None, log=None) -> dict:
                 img = ImageOps.exif_transpose(img)
                 if img.mode != "RGB":
                     img = img.convert("RGB")
-                if max(img.size) > (1600 if os.environ.get("UMUT_SAFE_MEMORY") == "1" else 2600):
-                    lim = 1600 if os.environ.get("UMUT_SAFE_MEMORY") == "1" else 2600
+                if max(img.size) > (1600 if _safe_memory() else 2600):
+                    lim = 1600 if _safe_memory() else 2600
                     img.thumbnail((lim, lim), Image.LANCZOS)
                 img.save(dest, "JPEG", quality=90, optimize=True)
             except Exception as exc:
@@ -242,7 +261,7 @@ def render(params: dict, cb=None, log=None) -> dict:
     # ---------------------------------------------------------------- 4) Filtre grafiği
     cb_safe(50, "Video akışı kuruluyor")
     parts: list[str] = []
-    safe = os.environ.get("UMUT_SAFE_MEMORY") == "1"
+    safe = _safe_memory()
     # Bulutta Bellek: zoom max 1.10 olduğu için 1.6x yerine 1.15x ara boyut yeterli
     zoom_mult = 1.15 if safe else 1.6
     fps_out = 24 if safe else FPS
@@ -300,7 +319,7 @@ def render(params: dict, cb=None, log=None) -> dict:
         ff = env.ffmpeg_path()
         cmd = [ff, "-y", "-hide_banner", "-loglevel", "error",
                "-progress", "pipe:1", "-nostats"]
-        if os.environ.get("UMUT_SAFE_MEMORY") == "1":
+        if _safe_memory():
             # Filtre grafikleri tek iş parçacığında: bellek ve CPU patlamasını önler
             cmd += ["-filter_threads", "1", "-filter_complex_threads", "1"]
             # ffmpeg'i düşük önceliğe al: uvicorn health-check'e zamanında yanıt versin
@@ -318,7 +337,7 @@ def render(params: dict, cb=None, log=None) -> dict:
             cmd += ["-an"]
         cmd += _encoder_args(enc, w, h)
         # Bulutta CPU kısıtlı: slayt videosu için 24 fps yeterli ve %20 daha hızlı
-        fps = 24 if os.environ.get("UMUT_SAFE_MEMORY") == "1" else FPS
+        fps = 24 if _safe_memory() else FPS
         cmd += ["-r", str(fps), "-pix_fmt", "yuv420p",
                 "-movflags", "+faststart", str(out_path)]
         return cmd

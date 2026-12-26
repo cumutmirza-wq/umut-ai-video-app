@@ -24,6 +24,9 @@ COPY --chown=user app ./app
 ENV PYTHONUNBUFFERED=1
 # glibc bellek havuzlarını sınırla — 512 MB RAM'de taşmayı önler
 ENV MALLOC_ARENA_MAX=2
+# Bulut güvenli modu: düşük bellekli x264 + tek iş parçacığı + küçük ara boyut.
+# Yoksa ffmpeg tek başına 466 MB'a çıkıp instance'ı öldürüyordu (52-58% takılma).
+ENV UMUT_SAFE_MEMORY=1
 EXPOSE 7860
 # HF Spaces 7860, Render PORT değişkenini kullanır
 CMD uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-7860} --log-level info
