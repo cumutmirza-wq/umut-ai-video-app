@@ -438,9 +438,9 @@ def _run_ffmpeg(cmd: list[str], total: float, cb_safe, log_safe, err_log: Path) 
                         py = _mem_mb()
                         ff = _mem_mb(proc.pid)
                         if py is not None or ff is not None:
-                            msg = f"[BELLEK] uygulama {py or '?'} MB · ffmpeg {ff or '?'} MB"
-                            log_safe(msg)
-                            print(msg, flush=True)
+                            # Yalnızca sunucu loguna (Render) — arayüzde gösterilmez
+                            print(f"[BELLEK] uygulama {py or '?'} MB · ffmpeg {ff or '?'} MB",
+                                  flush=True)
             elif line == "progress=end":
                 cb_safe(97, "Video kodlanıyor")
         proc.wait(timeout=30)
