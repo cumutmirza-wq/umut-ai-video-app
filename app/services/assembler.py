@@ -60,7 +60,7 @@ def _safe_memory() -> bool:
     (Render free = 512 MB) otomatik olarak devreye girer — böylece env
     unutulsa bile ffmpeg 466 MB'a çıkıp instance'ı öldüremez.
     """
-    if _safe_memory():
+    if os.environ.get("UMUT_SAFE_MEMORY") == "1":
         return True
     try:
         with open("/proc/meminfo", "r", encoding="utf-8", errors="replace") as f:
