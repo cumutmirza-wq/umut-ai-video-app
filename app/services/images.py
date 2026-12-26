@@ -373,6 +373,38 @@ def _ai_size(fmt: str) -> tuple[int, int]:
     return 1280, 720
 
 
+def _download_ai(url: str, dest: Path) -> tuple[bool, str, float]:
+    """AI görseli indirir; 402'de `Retry-After` saniyesini döndürür.
+
+    Ücretsiz uç nokta limit dolduğunda 402 + Retry-After başlığı gönderir.
+    Böylece sabit 46 sn bekleme yerine sunucunun istediği kadar beklenir.
+    """
+    retry_after = 0.0
+    for attempt in range(2):
+        try:
+            with httpx.Client(follow_redirects=True, timeout=90, headers=UA) as client:
+                r = client.get(url)
+                if r.status_code == 402:
+                    try:
+                        retry_after = float(r.headers.get("retry-after") or 0)
+                    except Exception:
+                        retry_after = 0.0
+                    return False, "402", retry_after
+                if r.status_code in (403, 429) and attempt == 0:
+                    time.sleep(1.5)
+                    continue
+                if r.status_code != 200 or len(r.content) < 5000:
+                    return False, f"HTTP {r.status_code}", 0.0
+                ok, err = _normalize_image(r.content, dest)
+                return ok, err, 0.0
+        except Exception as exc:
+            if attempt == 0:
+                time.sleep(1.0)
+                continue
+            return False, str(exc)[:120], 0.0
+    return False, "HTTP 403", 0.0
+
+
 def generate_ai_images(query: str, limit: int = 8, fmt: str = "16:9",
                        log=None) -> list[dict]:
     """Konuya özel görselleri yapay zekâ ile üretir (ücretsiz, API anahtarı yok).
@@ -409,14 +441,16 @@ def generate_ai_images(query: str, limit: int = 8, fmt: str = "16:9",
             if log:
                 log(f"Yapay zekâ görseli {i + 1}/{limit} üretiliyor…")
             _last_ai_at = time.time()
-            ok, err = _download(url, dest)
-            if not ok and ("402" in str(err) or "limit" in str(err).lower()):
-                # Limit penceresi henüz açılmamış olabilir — bir kez daha dene
+            ok, err, retry_after = _download_ai(url, dest)
+            if not ok and err == "402":
+                # Limit dolu: sunucunun istediği kadar bekle (varsayılan 45 sn)
+                wait = max(5.0, min(retry_after or 45.0, 60.0))
                 if log:
-                    log("Görsel limiti: 50 sn beklenip tekrar deneniyor…")
-                time.sleep(50)
+                    log(f"Görsel limiti: {int(wait)} sn bekleniyor "
+                        f"({i + 1}/{limit})…")
+                time.sleep(wait)
                 _last_ai_at = time.time()
-                ok, err = _download(url, dest)
+                ok, err, _ = _download_ai(url, dest)
             if not ok:
                 if log:
                     log(f"Görsel üretilemedi ({err})")

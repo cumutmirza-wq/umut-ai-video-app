@@ -221,9 +221,17 @@ def _run_job_impl(job: jobs.Job, params: dict):
         need = max(8, min(14, len(paragraphs) if paragraphs else 12))
         source = params.get("image_source", "ai")
         if source == "ai":
-            # Ücretsiz AI limiti (45 sn/görsel): kısa videoda az, uzun videoda en fazla 6
-            need = max(4, min(6, len(paragraphs) or 4))
-            job.set(4, f"Yapay zekâ görselleri üretiliyor: {query} (~{need * 45 // 60 + 1} dk)")
+            # Ücretsiz AI limiti (45 sn/görsel): süre kısaysa az görsel yeter.
+            # 20 sn → 3 görsel (~1.5 dk), 60 sn → 4, uzun video → 6 (~4 dk)
+            if params.get("seconds", 60) <= 30:
+                base = 3
+            elif params.get("seconds", 60) <= 75:
+                base = 4
+            else:
+                base = 6
+            need = max(3, min(base, len(paragraphs) or base))
+            dk = (need - 1) * 45 // 60 + 1
+            job.set(4, f"Yapay zekâ görselleri üretiliyor: {query} (~{dk} dk)")
         else:
             job.set(4, f"Görseller aranıyor: {query}")
         found = images.collect_images(query, limit=need, source=source,
