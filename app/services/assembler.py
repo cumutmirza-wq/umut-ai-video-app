@@ -328,6 +328,12 @@ def render(params: dict, cb=None, log=None) -> dict:
     out_path = out_dir / f"umut_{stamp}_{safe_fmt}_{res}p.mp4"
 
     cb_safe(52, "Video kodlanıyor")
+    # Kodlama öncesinde belleği boşalt: PIL/numpy tamponları instance'ı öldürüyordu
+    try:
+        import gc
+        gc.collect()
+    except Exception:
+        pass
     _b0 = _mem_mb()
     if _b0 is not None:
         print(f"[BELLEK] kodlama öncesi uygulama {_b0} MB · {n_slides} slayt", flush=True)

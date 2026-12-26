@@ -13,7 +13,8 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import jobs
-from .services import assembler, env, images, music, narration, tts
+from .services import assembler, env, images, narration, tts
+# music (numpy ~40 MB) yalnızca müzik istendiğinde yüklenir — bulutta bellek
 
 BASE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = BASE_DIR / "static"
@@ -74,7 +75,35 @@ def pwa_file(name: str):
 
 @app.get("/api/status")
 def status():
-    return env.system_status()
+    st = env.system_status()
+    try:
+        st["mem_mb"] = _rss_mb()
+        st["mem_available_mb"] = _mem_available_mb()
+    except Exception:
+        pass
+    return st
+
+
+def _rss_mb() -> float | None:
+    try:
+        with open("/proc/self/status", "r", encoding="utf-8", errors="replace") as f:
+            for line in f:
+                if line.startswith("VmRSS:"):
+                    return round(int(line.split()[1]) / 1024, 1)
+    except Exception:
+        return None
+    return None
+
+
+def _mem_available_mb() -> float | None:
+    try:
+        with open("/proc/meminfo", "r", encoding="utf-8", errors="replace") as f:
+            for line in f:
+                if line.startswith("MemAvailable:"):
+                    return round(int(line.split()[1]) / 1024, 1)
+    except Exception:
+        return None
+    return None
 
 
 # ---------------------------------------------------------------------------
@@ -189,7 +218,7 @@ def _run_job_impl(job: jobs.Job, params: dict):
     # 2) Görseller
     if not params["image_paths"]:
         query = params.get("topic") or (paragraphs[0][:60] if paragraphs else "doğa")
-        need = max(8, min(20, len(paragraphs) if paragraphs else 12))
+        need = max(8, min(14, len(paragraphs) if paragraphs else 12))
         source = params.get("image_source", "ai")
         if source == "ai":
             # Ücretsiz AI limiti (45 sn/görsel): kısa videoda az, uzun videoda en fazla 6
@@ -217,6 +246,7 @@ def _run_job_impl(job: jobs.Job, params: dict):
     # 3) Müzik
     if params.get("music_mode") == "uretilen":
         job.set(47, "Arka plan müziği üretiliyor")
+        from .services import music  # numpy ağırlıkta: geç yükle
         mpath = env.WORK_DIR / "music" / "ambient.wav"
         if not mpath.exists():
             music.generate_ambient(mpath, seconds=120)

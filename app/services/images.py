@@ -27,32 +27,54 @@ from . import env
 UA = {"User-Agent": "UmutAIVideo/1.0 (yerel video uretim araci; iletisim: umut.ai.video@example.com)"}
 PREVIEW_DIR = env.WORK_DIR / "previews"
 MIN_SIDE = 500
+MAX_SIDE = 2000        # tek görsel için azami kenar (bellek güvenliği)
+MAX_BYTES = 12 * 1024 * 1024   # indirilecek azami dosya boyutu
 
 
 def _normalize_image(data: bytes, dest: Path) -> tuple[bool, str]:
-    """Görseli doğrula ve JPEG'e çevir. (başarı, hata) döner."""
+    """Görseli doğrula ve JPEG'e çevir. (başarı, hata) döner.
+
+    Bellek notu (Render 512 MB sınırı): büyük bir fotoğrafın tam çözünürlükte
+    çözülmesi + kopyaları tek başına 400-600 MB yiyordu ve instance'ı
+    öldürüyordu. Bu yüzden önce `draft()` ile JPEG çözünürlüğü sınırlanır,
+    en sonda tampondan kurtulmak için `gc.collect()` çağrılır.
+    """
+    import gc
     try:
         img = Image.open(io.BytesIO(data))
-        img.load()
-        img = ImageOps.exif_transpose(img)
-        w, h = img.size
-        if min(w, h) < MIN_SIDE:
-            return False, "çok küçük"
-        if img.mode in ("RGBA", "P", "LA"):
+        # Başlıktan okunan boyut sınırı: JPEG olmayan dev görseller tam çözülür,
+        # bu yüzden onları daha katı ele al (PNG 8000x6000 = 192 MB çözünme)
+        hw, hh = img.size
+        is_jpeg = str(getattr(img, "format", "")).upper() in ("JPEG", "JPG")
+        max_mp = 60_000_000 if is_jpeg else 25_000_000
+        if hw * hh > max_mp:
+            return False, "görsel çok yüksek çözünürlüklü"
+        # JPEG ise çözünürlüğü ilk aşamada sınırla: belleği ~10 kat azaltır
+        try:
+            img.draft("RGB", (MAX_SIDE, MAX_SIDE))
+        except Exception:
+            pass
+        if img.mode in ("RGBA", "LA", "P"):
+            img = img.convert("RGBA")
             base = Image.new("RGB", img.size, (255, 255, 255))
-            rgba = img.convert("RGBA")
-            base.paste(rgba, mask=rgba.split()[-1])
+            base.paste(img, mask=img.split()[-1])
             img = base
         else:
-            img = img.convert("RGB")
-        # Çok büyük görselleri kırp (performans)
-        max_side = 2400
-        if max(img.size) > max_side:
-            img.thumbnail((max_side, max_side), Image.LANCZOS)
+            img = ImageOps.exif_transpose(img).convert("RGB")
+        w, h = img.size
+        if min(w, h) < MIN_SIDE:
+            del img
+            gc.collect()
+            return False, "çok küçük"
+        if max(img.size) > MAX_SIDE:
+            img.thumbnail((MAX_SIDE, MAX_SIDE), Image.LANCZOS)
         dest.parent.mkdir(parents=True, exist_ok=True)
         img.save(dest, "JPEG", quality=88, optimize=True)
+        del img
+        gc.collect()
         return True, ""
     except Exception as exc:
+        gc.collect()
         return False, str(exc)[:120]
 
 
@@ -60,13 +82,25 @@ def _download(url: str, dest: Path) -> tuple[bool, str]:
     for attempt in range(2):
         try:
             with httpx.Client(follow_redirects=True, timeout=30, headers=UA) as client:
-                r = client.get(url)
-                if r.status_code in (403, 429) and attempt == 0:
-                    time.sleep(1.5)  # sunucu hız sınırlaması olabilir
-                    continue
-                if r.status_code != 200 or len(r.content) < 5000:
-                    return False, f"HTTP {r.status_code}"
-                return _normalize_image(r.content, dest)
+                # Bellek güvenliği: gövdeyi tek seferde değil, parça parça oku
+                with client.stream("GET", url) as r:
+                    if r.status_code in (403, 429) and attempt == 0:
+                        time.sleep(1.5)  # sunucu hız sınırlaması olabilir
+                        continue
+                    if r.status_code != 200:
+                        return False, f"HTTP {r.status_code}"
+                    limit = int(r.headers.get("content-length") or 0)
+                    if limit and limit > MAX_BYTES:
+                        return False, "dosya çok büyük"
+                    buf = bytearray()
+                    for chunk in r.iter_bytes(chunk_size=65536):
+                        buf.extend(chunk)
+                        if len(buf) > MAX_BYTES:
+                            return False, "dosya çok büyük"
+                    data = bytes(buf)
+                if len(data) < 5000:
+                    return False, "boş görsel"
+                return _normalize_image(data, dest)
         except Exception as exc:
             if attempt == 0:
                 time.sleep(1.0)
@@ -273,8 +307,11 @@ def search_images(query: str, limit: int = 12, log=None) -> list[dict]:
 
     results: list[dict] = []
     seen: set[str] = set()
+    tried = 0
     for cand in candidates:
         if len(results) >= limit:
+            break
+        if tried >= limit + 6:   # fazla deneme = fazla bellek ve zaman
             break
         if not _acceptable(cand["title"]):
             continue
@@ -284,12 +321,17 @@ def search_images(query: str, limit: int = 12, log=None) -> list[dict]:
         seen.add(key)
         dest = PREVIEW_DIR / f"{key}.jpg"
         if not dest.exists():
+            tried += 1
             ok, err = _download(cand["url"], dest)
             time.sleep(0.15)  # sunuculara karşı nazik ol
             if not ok:
                 if log:
                     log(f"Atlanan görsel ({err}): {cand['title'][:50]}")
                 continue
+            # İndirme sonrası toplama: bellek birikimini engelle
+            if tried % 3 == 0:
+                import gc
+                gc.collect()
         results.append({
             "id": key,
             "preview": f"/api/preview/{key}.jpg",
