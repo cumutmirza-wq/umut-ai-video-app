@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import hashlib
 import io
+import random
 import time
 from pathlib import Path
 from urllib.parse import quote
@@ -299,6 +300,10 @@ def search_images(query: str, limit: int = 12, log=None) -> list[dict]:
         found = fn(query)
         if log:
             log(f"{name}: {len(found)} aday")
+        # Her çalıştırmada farklı alt küme seçilsin: aynı konuda hep aynı
+        # fotoğraflar çıkmasın diye adaylar karıştırılır.
+        if len(found) > 1:
+            random.shuffle(found)
         candidates.extend(found)
         time.sleep(0.3)
 
@@ -419,7 +424,9 @@ def generate_ai_images(query: str, limit: int = 8, fmt: str = "16:9",
         return []
     limit = max(1, min(int(limit), AI_MAX_PER_CALL))
     w, h = _ai_size(fmt)
-    base_seed = abs(hash(query)) % 99991
+    # Her çalıştırmada farklı görseller üretilsin (aynı konu, aynı video
+    # tekrar üretildiğinde hep aynı AI görselleri çıkmasın)
+    base_seed = random.randint(1, 99991)
 
     results: list[dict] = []
     for i in range(limit):

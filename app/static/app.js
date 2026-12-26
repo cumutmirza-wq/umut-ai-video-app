@@ -6,9 +6,9 @@ const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 
 /* ---------- Durum ---------- */
 const state = {
-  text:  { fmt:"16:9", res:"720", voice:"kadin", speed:"normal", encoder:"auto",
+  text:  { fmt:"16:9", res:"720", voice:"erkek", speed:"normal", encoder:"auto",
            music:"uretilen", volume:22, seconds:60, src:"ai", selected:new Set(), uploads:[] },
-  photos:{ fmt:"16:9", res:"720", voice:"kadin", speed:"normal", encoder:"auto",
+  photos:{ fmt:"16:9", res:"720", voice:"erkek", speed:"normal", encoder:"auto",
            music:"uretilen", volume:22, seconds:60, src:"ai", files:[] },
 };
 
