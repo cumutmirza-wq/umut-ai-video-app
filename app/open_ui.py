@@ -36,6 +36,22 @@ def wait_for_server(timeout: float = 60.0) -> bool:
     return False
 
 
+def _app_window_opened() -> bool:
+    """`--app` penceresinin gerçekten açılıp açılmadığını kontrol eder."""
+    try:
+        import subprocess
+        out = subprocess.run(
+            ["powershell", "-NoProfile", "-Command",
+             "(Get-CimInstance Win32_Process -Filter \"Name='chrome.exe'\" | "
+             "Where-Object { $_.CommandLine -match 'app=' }) -ne $null"],
+            capture_output=True, text=True, timeout=15,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+        return "True" in (out.stdout or "")
+    except Exception:
+        return False
+
+
 def open_app_window() -> None:
     for path in BROWSERS:
         if os.path.exists(path):
@@ -44,6 +60,13 @@ def open_app_window() -> None:
                 subprocess.Popen([path, f"--app={URL}"],
                                  stdout=subprocess.DEVNULL,
                                  stderr=subprocess.DEVNULL)
+                # Chrome bazı durumlarda --app penceresi açmaz: 4 sn bekle,
+                # açılmadıysa normal pencere olarak aç (yine de uygulama görünsün).
+                for _ in range(8):
+                    time.sleep(0.5)
+                    if _app_window_opened():
+                        return
+                webbrowser.open(URL)
                 return
             except Exception:
                 continue
