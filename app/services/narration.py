@@ -1,8 +1,9 @@
 """Türkçe anlatım metni üretimi.
 
-İki ücretsiz yol sunar:
-1) Bilgisayarda kurulu Ollama (açık kaynak, yerel LLM) varsa onu kullanır.
-2) Yoksa; konu, ton ve anahtar kelimelerden Türkçe cümle şablonlarıyla anlatım üretir.
+Üç ücretsiz yol sunar (sırasıyla denenir):
+1) Ücretsiz, anahtarsız metin servisi (Pollinations) — en kaliteli anlatım
+2) Bilgisayarda kurulu Ollama (açık kaynak, yerel LLM) varsa onu kullanır.
+3) Yoksa; konu, ton ve anahtar kelimelerden Türkçe cümle şablonlarıyla anlatım üretir.
 
 Üretilen metin video oluşturulmadan önce arayüzde düzenlenebilir.
 """
@@ -10,6 +11,7 @@ from __future__ import annotations
 
 import random
 import re
+import time
 
 # ---------------------------------------------------------------------------
 # Türkçe şablonlar
@@ -121,6 +123,135 @@ def _keywords_from_topic(topic: str) -> list[str]:
     return kws
 
 
+def _split_paragraphs(raw: str, min_words: int = 0) -> list[str] | None:
+    """LLM çıktısını temiz paragraflara böler; yetersizse None döner."""
+    raw = (raw or "").strip()
+    if not raw:
+        return None
+    # kod bloğu, başlık, madde imi gibi biçim artıklarını temizle
+    raw = re.sub(r"```[a-zA-Z]*", "", raw)
+    raw = re.sub(r"^\s{0,3}#{1,6}\s*", "", raw, flags=re.M)
+    raw = re.sub(r"^\s*[-*•]\s+", "", raw, flags=re.M)
+    raw = re.sub(r"\*\*|__|`", "", raw)
+    parts = re.split(r"\n\s*\n|\n", raw)
+    paras: list[str] = []
+    for p in parts:
+        p = " ".join(p.split())
+        if len(p.split()) >= 5:
+            paras.append(p)
+    if len(paras) == 1 and len(paras[0].split()) > 40:
+        # tek uzun paragrafı cümle noktalarından böl
+        sents = re.split(r"(?<=[.!?…])\s+", paras[0])
+        chunk, out = "", []
+        for s in sents:
+            chunk = (chunk + " " + s).strip()
+            if len(chunk.split()) >= 35:
+                out.append(chunk)
+                chunk = ""
+        if chunk:
+            out.append(chunk)
+        paras = out or paras
+    if len(paras) < 2:
+        return None
+    if min_words and sum(len(p.split()) for p in paras) < min_words:
+        return None
+    return paras
+
+
+def _fit_length(paras: list[str], target_words: int) -> list[str]:
+    """Metni hedef uzunluğa sığdırır; fazlaysa ortadan paragraf çıkarır.
+
+    Bütün cümleler korunur, yalnızca tüm paragraflar atılır — böylece
+    giriş ve kapanış dahil hiçbir cümle yarıda kesilmez.
+    """
+    limit = int(target_words * 1.35)
+    out = list(paras)
+    while len(out) > 3 and sum(len(p.split()) for p in out) > limit:
+        out.pop(len(out) // 2)
+    return out
+
+
+def _try_pollinations(topic: str, target_words: int, tone: str,
+                      keywords: list[str]) -> list[str] | None:
+    """Ücretsiz, anahtarsız metin servisi ile anlatım üretir.
+
+    Aynı sağlayıcıdan görsel üretimi de kullandığımız (Pollinations) ücretsiz
+    uç nokta metin de üretir; anahtar gerekmez.
+    """
+    try:
+        import httpx
+
+        tone_desc = {
+            "bilgilendirici": "bilgilendirici, açık ve akıcı",
+            "motivasyonel": "motivasyonel, ilham verici",
+            "hikaye": "hikâye anlatımında, sürükleyici",
+            "enerjik": "enerjik, hızlı ve dinamik",
+        }.get(tone, "bilgilendirici")
+        kw_line = (f"Bu kelimeleri metinde doğal biçimde geçir: "
+                   f"{', '.join(keywords[:6])}.\n" if keywords else "")
+        prompt = (
+            f"Konu: {topic}\n"
+            + kw_line
+            + f"Bu konuda yaklaşık {target_words} kelimelik (en fazla "
+            f"{int(target_words * 1.4)} kelimelik), {tone_desc} tonunda "
+            "bir video anlatımı yaz.\n"
+            "Kurallar:\n"
+            "- Giriş, gelişme ve kapanış şeklinde 4-8 paragraf yaz.\n"
+            "- Her paragraf 2-5 cümle olsun, boş satırla ayır.\n"
+            "- Konuyu her cümlede tekrar etme; zamir ve farklı ifadeler kullan.\n"
+            "- Yalnızca Türkçe yaz; hiçbir İngilizce kelime veya cümle kullanma.\n"
+            "- Sağlam, gerçekçi ve spesifik bilgi ver; genel geçer laf kalabalığı yapma.\n"
+            "- Yazım kurallarına dikkat et; uydurma kelime kullanma.\n"
+            "- Başlık, madde imi, tırnak, emoji veya yorum ekleme.\n"
+            "- Yalnızca anlatı metnini yaz."
+        )
+        payload = {
+            "model": "openai",
+            "messages": [
+                {"role": "system",
+                 "content": "Sen deneyimli bir Türkçe video senaristisin. "
+                            "Doğal, akıcı, bilgilendirici, tekrara düşmeyen ve "
+                            "tamamen Türkçe yazarsın."},
+                {"role": "user", "content": prompt},
+            ],
+            "stream": False,
+            "temperature": 0.7,
+        }
+        # İlk deneme; yetmezse kelime sayısı vurgusuyla bir kez daha
+        for emph in (False, True):
+            p = dict(payload)
+            if emph:
+                p = {**payload, "messages": payload["messages"][:1] + [
+                    {"role": "user",
+                     "content": prompt + f"\nToplam en az {target_words} kelime yaz."}]}
+            # Ücretsiz limit: ağ başına 45 sn'de 1 yanıt — doluysa bekleyip dene
+            for attempt in range(2):
+                r = httpx.post("https://text.pollinations.ai/", json=p,
+                               timeout=90,
+                               headers={"User-Agent": "UmutAIVideo/1.0"})
+                if r.status_code == 402:
+                    if attempt == 0:
+                        try:
+                            wait = float(r.headers.get("retry-after") or 45)
+                        except Exception:
+                            wait = 45.0
+                        time.sleep(max(5.0, min(wait, 55.0)))
+                        continue
+                    return None
+                if r.status_code != 200:
+                    return None
+                break
+            else:
+                return None
+            need = int(target_words * 0.6) if not emph else int(target_words * 0.45)
+            paras = _split_paragraphs(r.text, min_words=max(40, need))
+            if paras:
+                return paras
+        return None
+    except Exception:
+        return None
+
+
 def _try_ollama(topic: str, target_words: int, tone: str, keywords: list[str]) -> list[str] | None:
     """Yerel Ollama LLM ile anlatım üretir; bulunamazsa None döner."""
     try:
@@ -174,13 +305,25 @@ def generate(topic: str, seconds: int = 60, tone: str = "bilgilendirici",
 
     target_words = int(seconds * 2.15)  # Türkçe seslendirmede ~2.15 kelime/sn
 
+    # 1) Ücretsiz çevrimiçi anlatım (anahtarsız) — en doğal sonuç
+    if allow_ollama:
+        paras = _try_pollinations(topic, target_words, tone, kw_list)
+        if paras:
+            paras = _fit_length(paras, target_words)
+            text = "\n\n".join(paras)
+            return {"text": text, "paragraphs": paras, "generator": "ai",
+                    "words": sum(len(p.split()) for p in paras)}
+
+    # 2) Yerel Ollama (kuruluysa)
     if allow_ollama:
         paras = _try_ollama(topic, target_words, tone, kw_list)
         if paras:
+            paras = _fit_length(paras, target_words)
             text = "\n\n".join(paras)
             return {"text": text, "paragraphs": paras, "generator": "ollama",
                     "words": sum(len(p.split()) for p in paras)}
 
+    # 3) Şablonlar (çevrimdışı son çare): cümleler sırayla, tekrarsız kullanılır
     rng = random.Random(f"{topic}|{tone}|{seconds}")
     intros = INTRO[tone]
     bodies = BODY[tone]
@@ -189,16 +332,20 @@ def generate(topic: str, seconds: int = 60, tone: str = "bilgilendirici",
     paragraphs: list[str] = [rng.choice(intros).format(topic=topic)]
     used_kw = 0
     guard = 0
+    deck: list[str] = []
     while True:
         total_words = sum(len(p.split()) for p in paragraphs)
         if total_words >= target_words * 0.92 or len(paragraphs) >= 38:
             break
         guard += 1
-        if guard > 60:
+        if guard > 80:
             break
+        if not deck:  # desteyi bitirince karıştırıp yeniden kullan
+            deck = bodies[:]
+            rng.shuffle(deck)
+        template = deck.pop()
         kw = kw_list[used_kw % len(kw_list)]
         used_kw += 1
-        template = bodies[(used_kw + guard) % len(bodies)]
         para = template.format(topic=topic, kw=kw)
         if para in paragraphs[-2:]:
             continue
