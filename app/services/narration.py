@@ -225,17 +225,24 @@ def _try_pollinations(topic: str, target_words: int, tone: str,
                     {"role": "user",
                      "content": prompt + f"\nToplam en az {target_words} kelime yaz."}]}
             # Ücretsiz limit: ağ başına 45 sn'de 1 yanıt — doluysa bekleyip dene
-            for attempt in range(2):
+            for attempt in range(3):
                 r = httpx.post("https://text.pollinations.ai/", json=p,
                                timeout=90,
                                headers={"User-Agent": "UmutAIVideo/1.0"})
+                print(f"[ANLATIM] metin servisi: durum {r.status_code} "
+                      f"(deneme {attempt + 1}/3)", flush=True)
                 if r.status_code == 402:
-                    if attempt == 0:
+                    if attempt < 2:
+                        wait = 45.0
                         try:
-                            wait = float(r.headers.get("retry-after") or 45)
+                            wait = float(r.headers.get("retry-after") or 0) or wait
                         except Exception:
-                            wait = 45.0
-                        time.sleep(max(5.0, min(wait, 55.0)))
+                            pass
+                        m = re.search(r"wait (\d+) seconds", r.text or "")
+                        if m:
+                            wait = float(m.group(1))
+                        wait = max(5.0, min(wait, 55.0))
+                        time.sleep(wait)
                         continue
                     return None
                 if r.status_code != 200:
@@ -243,6 +250,8 @@ def _try_pollinations(topic: str, target_words: int, tone: str,
                 break
             else:
                 return None
+            print(f"[ANLATIM] metin alındı: {len(r.text.split())} kelime",
+                  flush=True)
             need = int(target_words * 0.6) if not emph else int(target_words * 0.45)
             paras = _split_paragraphs(r.text, min_words=max(40, need))
             if paras:
