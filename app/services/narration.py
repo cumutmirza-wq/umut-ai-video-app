@@ -40,45 +40,95 @@ INTRO = {
     ],
 }
 
-BODY = {
+# Kullanıcı anahtar kelime verdiğinde kullanılan, {topic} ve {kw} birlikte
+# geçen doğal cümleler (tondan bağımsız). {de} yerine "de/da" eki,
+# kelimenin son seslisine göre _da_de() ile hesaplanır.
+KW_BODIES = [
+    "{topic} denince akla ilk gelen şey elbette {kw}.",
+    "Söz konusu {topic} olduğunda {kw} hep ön planda durur.",
+    "{kw}, {topic} konusunun en çok konuşulan yönlerinden biri.",
+    "Bir de {kw} var: {topic} hikâyesinin vazgeçilmez bir parçası.",
+    "{topic} ile {kw} arasındaki bağı görmek, konuyu tümüyle kavramanızı sağlar.",
+    "Konuyu genişletirsek {kw} {de} devreye giriyor; {topic} böylece daha bir anlam kazanıyor.",
+    "{kw} söz konusu olduğunda {topic} ayrı bir önem kazanıyor.",
+    "Elbette {kw} {de} işin ayrılmaz bir parçası; ama tablo bununla sınırlı değil.",
+    "{topic} bağlamında {kw}, en çok merak edilen başlıklardan biri.",
+    "Detaylara indiğimizde {kw} ile {topic} arasında beklediğimizden güçlü bir bağ olduğunu görüyoruz.",
+    "{topic} dünyasında {kw}, çoğu zaman fark edilmeyen ama belirleyici bir rol oynar.",
+    "Kısaca: {topic} ve {kw} birbirini tamamlayan iki önemli başlık.",
+]
+
+
+def _da_de(word: str) -> str:
+    """Kelimenin son seslisine göre 'de' veya 'da' eki döndürür."""
+    word = (word or "").strip().lower()
+    for ch in reversed(word):
+        if ch in "aeıioöuü":
+            return "da" if ch in "aıou" else "de"
+    return "de"
+
+# Anahtar kelime verilmediğinde kullanılan, yalnızca {topic} içeren
+# cümleler. {topic} her zaman güvenli dilbilgisel konumda geçer (özne,
+# "hakkında" sonrası vb.) — böylece anlamsız tekrarlar oluşmaz.
+BODY_NO_KW = {
     "bilgilendirici": [
-        "{topic} denince ilk akla gelen başlıca nokta {kw}. Bu başlık, konunun bütününü anlamak için çıkış noktası sayılabilir.",
-        "{kw} ekseninde düşünüldüğünde, {topic} tek bir fikirden ibaret değil; birbirine bağlı birçok katmanı olan bütünsel bir konudur.",
-        "{topic} kapsamında üzerinde durulması gereken bir diğer nokta ise {kw}. Detaylara indiğinizde tablo daha da netleşir.",
-        "Bir başka açıdan baktığımızda {kw}, {topic} hikâyesinin vazgeçilmez parçalarından biri olarak karşımıza çıkıyor.",
-        "{topic} ile {kw} arasındaki ilişkiyi kavradığınızda, konuya dair genel bakışınız büyük ölçüde şekillenir.",
-        "Uzmanlar {topic} ele alınırken {kw} gibi temel başlıkların ihmal edilmemesi gerektiğini vurguluyor.",
-        "Kısaca özetlemek gerekirse: {topic}, {kw} ve benzeri birçok öğenin bir araya gelmesiyle anlam kazanıyor.",
-        "{topic} dünyasında {kw}, çoğu zaman görmezden gelinen ama belirleyici rolü olan bir detaydır.",
-        "Şunu unutmayalım: {topic} hakkında konuşurken {kw} ayrı ele alınırsa, bütünsel resim eksik kalır.",
-        "{topic} bağlamında {kw}, sorularımızın yanıtlarını bulmamıza yardımcı olan önemli bir ipucudur.",
+        "Geçmişten günümüze {topic} sürekli gelişen ve daha çok merak edilen bir konu haline geldi.",
+        "{topic} hakkında bilinmesi gereken temel noktaları, sade ve anlaşılır bir dille ele alıyoruz.",
+        "Önce en sık sorulan soruyla başlayalım: {topic} tam olarak nedir ve neden bu kadar gündemde?",
+        "Konuyu farklı açılardan değerlendirdiğimizde {topic} hakkında pek çok ilginç detay ortaya çıkıyor.",
+        "Detaylara indiğimizde {topic}, ilk bakışta göründüğünden çok daha geniş bir yelpazeye sahip olduğunu gösteriyor.",
+        "{topic} hakkında en çok merak edilen noktaları bir araya getirdik; sıradaki bölümde bunları tek tek açıyoruz.",
+        "Kısaca özetlemek gerekirse {topic}, günlük hayatımızla doğrudan ilişkili ve düşünülmesi değer bir konu.",
+        "Sade bir dille anlatmak gerekirse {topic}, hayatımızın içinde sessiz ama etkili bir yer tutuyor.",
+        "Şunu da ekleyelim: {topic} hakkında doğru bilgi sahibi olmak, kararlarımızı da doğrudan etkiliyor.",
+        "Yol haritamız basit: önce {topic} nedir, ardından neden önemli, en sonda bizi neler bekliyor.",
+        "Bugün {topic} konusunu baştan sona, hiç karmaşıklaştırmadan birlikte inceleyeceğiz.",
+        "Aklınızdaki sorulara yanıt verebilmek için {topic} en çok konuşulan başlıklarından başladık.",
+        "Unutulmaması gereken bir nokta daha var: {topic} herkesin ilgisini çeken, ortak bir merak konusu.",
+        "{topic} üzerine düşünürken çoğu zaman görmezden geldiğimiz basit ama önemli ayrıntılar karşımıza çıkıyor.",
     ],
     "motivasyonel": [
-        "{topic} konusunda atacağınız her küçük adım, {kw} üzerinden bile olsa sizi hedefinize biraz daha yaklaştırır.",
-        "Unutmayın: {topic} büyük işler, küçük ama istikrarlı adımlarla başlar. İşte {kw} tam da bu noktada devreye giriyor.",
-        "{kw} ile başladığınızda, {topic} yolculuğunuzun ne kadar hızlı ilerlediğine siz bile şaşıracaksınız.",
-        "Bugün {topic} için ayıracağınız birkaç dakika, yarın {kw} konusunda kazanacağınız farkı doğurabilir.",
-        "Kendinize inanın: {topic} gibi kapsamlı bir konu bile, {kw} gibi doğru bir başlıkla aşılabilir.",
-        "Her uzman bir zamanlar acemiydi; {topic} alanında ustalaşmanın sırrı {kw} konusunda pes etmemekten geçiyor.",
-        "{topic} hedefinizi gözünüzde canlandırın ve {kw} ile ilk adımı bugün atın.",
-        "İlerleme lineer değildir; {topic} yolculuğunda {kw} bazen yavaşlasanız bile sizi ileri taşır.",
+        "{topic} konusunda ilk adım, merak etmek ve küçük de olsa harekete geçmektir.",
+        "Bugün {topic} için ayıracağınız birkaç dakika, yarın karşınıza çıkacak büyük bir farkın başlangıcı olabilir.",
+        "Unutmayın: her uzman bir zamanlar yeni başlıyor; {topic} gibi konular küçük ama kararlı adımlarla öğrenilir.",
+        "{topic} hedefinizi gözünüzde canlandırın; inandığınız sürece ilk adım her zaman en zor ama en değerli olandır.",
+        "İlerleme bazen yavaş olabilir ama {topic} yolculuğunda pes etmediğiniz her gün sizi bir adım öne taşır.",
+        "Kendinize inanın: {topic} gibi kapsamlı bir konu bile, düzenli merak ve sabırla aşılır.",
+        "Her büyük sonuç küçük bir başlangıçla olur; {topic} için bugün attığınız adım yarının temelini atar.",
+        "{topic} konusunda olduğunuz yeri değil, ne kadar yol aldığınızı görün; gelişim ancak böyle görünür olur.",
+        "Motivasyonunuzu canlı tutun: {topic} hakkında her yeni bilgi, hedefinize biraz daha yaklaşmanızı sağlar.",
+        "Korkmayın; {topic} alanındaki en başarılı isimler de günün birinde ilk adımı attı.",
+        "{topic} için gösterdiğiniz sabır, ileride en çok gurur duyacağınız hikâyeniz olacak.",
+        "Hedefinize her yaklaştığınızda {topic} yolculuğunuzun ne kadar kısalacağını unutmayın.",
     ],
     "hikaye": [
-        "Hikâyemizin kahramanı bir gün {kw} ile karşılaşır ve {topic} konusunda yola çıkmaya karar verir.",
-        "Anlatılara göre {topic}, {kw} etrafında dönen sırlarla doludur; kahramanımız bu sırları çözmeye niyetlenir.",
-        "Yol uzundur ama {kw} umudunu hiç kaybetmez; {topic} konusunda öğrendikçe hedefe yaklaşır.",
-        "Bir sabah, {topic} üzerine düşünürken {kw} birden bütün tabloyu değiştirir.",
-        "Ve böylece {kw} sayesinde {topic} konusunda bilinenler yeniden yazılmaya başlar.",
-        "Masalın sonunda kahramanımız şunu anlar: {topic} aslında {kw} ile başlayan bir keşif yolculuğudur.",
-        "O gün bu gün, {kw} uğruna verilen emeğin {topic} hikâyesine yazıldığı söylenir.",
+        "Hikâyemiz bir soruyla başlar: {topic} hakkında bilinmeyen ne var?",
+        "Bir sabah {topic} üzerine düşünürken aklına hiç düşünmediği bir fikir geldi ve her şey o gün başladı.",
+        "İlk başta küçük bir meraktı; zamanla {topic} onun en tutkulu uğraşı hâline geldi.",
+        "Yol boyunca zorluklar çıktı ama {topic} konusundaki merakı vazgeçmesine izin vermedi.",
+        "Öğrendikçe {topic} hakkında daha çok şey öğrenmek istedi; her cevap yeni bir soru doğurdu.",
+        "Ve böylece {topic} üzerine kurduğu hayalleri tek tek gerçekleştirmeye başladı.",
+        "Masalın sonunda şunu anladık: {topic} aslında hiç bitmeyen bir keşif yolculuğu.",
+        "O gün bu gün {topic} konusunda anlatılacak daha çok hikâye var; sıradaki bölümde yeniden buluşmak üzere.",
+        "Kahramanımız bir şeyi öğrendi: {topic} ne kadar bilinirse bilinsin, merak hep bir sonraki kapıyı açıyor.",
+        "Gece yarısı bile {topic} düşüncesinden uzaklaşamadı; hayalleri onu sabaha kadar yolculuğa çıkardı.",
+        "Yıllar sonra geriye dönüp baktığında {topic} ile başlayan bu yolun, hayatını tamamen değiştirdiğini gördü.",
+        "Ve o küçük merak, bir gün herkese ulaşan büyük bir hikâyeye dönüştü.",
     ],
     "enerjik": [
-        "Dur yok! {kw} üzerinden {topic} konusunu hızlıca parçalara ayırıyoruz.",
-        "Dikkat: {kw}, {topic} içindeki en dinamik başlıklardan biri; kaçırmayın!",
-        "Bir sonraki durak: {kw}. {topic} yolculuğumuz hız kesmeden devam ediyor.",
-        "Kısa ve net: {topic} dersek, ilk akla gelen {kw} olur. Devam!",
-        "{kw} varsa, {topic} konusunda işler hep bir adım ileridir. Hadi, sıradaki detaya geçelim!",
-        "Nefes bile almadan: {topic} ve {kw} birbirini besleyen iki güçlü başlık.",
+        "Dikkat: {topic} içindeki en merak edilen başlıkları kaçırmadan sırayla açıyoruz!",
+        "Bir sonraki durak: {topic}. Yolculuğumuz hız kesmeden devam ediyor!",
+        "Kısa ve net: {topic} dersek, akla ilk gelen şey detayların zenginliği olur. Devam!",
+        "Nefes bile almadan: {topic} ve üzerine konuşulacaklar dolu dolu geliyor!",
+        "Dur yok! {topic} konusunu parçalara ayırıp hızlıca üzerinden geçiyoruz.",
+        "Hazırsanız {topic} turumuz başlıyor; gerisi kendiliğinden gelecek!",
+        "Motorsuz motor: {topic} konusu açıldı mı, durmak imkânsız. Hadi, devam!",
+        "Sıradaki konu güçlü: {topic}! Vakti iyi değerlendirelim, detaylara dalalım.",
+        "Yavaşlamak yok: {topic} hakkında bilmeniz gereken her şeyi hızlı hızlı sıralıyoruz!",
+        "Enerjiyi yükseltin: {topic} ile ilgili en çarpıcı noktalar şimdi geliyor!",
+        "Pratik ve net: {topic} konusunu merak eden herkes için kısa bir tur hazırladık!",
+        "Arka planda müzik hazır, konu net: {topic}! Hemen başlayalım!",
+        "Tek tek değil, hep birlikte: {topic} dünyasına hızlı bir giriş yapıyoruz!",
     ],
 }
 
@@ -95,7 +145,7 @@ OUTRO = {
     ],
     "hikaye": [
         "Ve {topic} hikâyesi burada bitmiyor; bir sonraki bölümde yeniden buluşmak üzere.",
-        "Masalımızın sonuna geldik. {topic} ve {kw} yolculuğunda yeni hikâyelerde görüşmek üzere!",
+        "Masalımızın sonuna geldik. {topic} yolculuğunda yeni hikâyelerde görüşmek üzere!",
         "{topic} hikâyesini dinlediğiniz için teşekkürler. Perde kapanıyor ama merak hep canlı kalsın!",
     ],
     "enerjik": [
@@ -110,6 +160,9 @@ STOPWORDS = {
     "olarak", "daha", "çok", "en", "ama", "fakat", "gibi", "kadar", "sonra",
     "önce", "her", "ise", "diye", "olan", "olur", "the", "and", "of", "in",
 }
+
+# Son402 (limit) hatasının zamanı —10 dk soğukluk için
+_text_fail_at = 0.0
 
 
 def _keywords_from_topic(topic: str) -> list[str]:
@@ -158,6 +211,23 @@ def _split_paragraphs(raw: str, min_words: int = 0) -> list[str] | None:
     return paras
 
 
+def _fix_caps(paras: list[str], topic: str) -> list[str]:
+    """Cümle başında geçen konunun ilk harfini büyütür (küçük yazılmışsa)."""
+    if not topic:
+        return paras
+    try:
+        pat = re.compile(rf"(^|[.!?…:;]\s+)({re.escape(topic)})",
+                         re.IGNORECASE)
+    except re.error:
+        return paras
+
+    def repl(m: re.Match) -> str:
+        frag = m.group(2)
+        return m.group(1) + frag[0].upper() + frag[1:]
+
+    return [pat.sub(repl, p) for p in paras]
+
+
 def _fit_length(paras: list[str], target_words: int) -> list[str]:
     """Metni hedef uzunluğa sığdırır; fazlaysa ortadan paragraf çıkarır.
 
@@ -180,6 +250,15 @@ def _try_pollinations(topic: str, target_words: int, tone: str,
     """
     try:
         import httpx
+
+        # Soğukluk: sınır dolduysa10 dakika boyunca tekrar deneme —
+        # böylece her üretimde uzun bekleme yaşanmaz
+        if time.time() - _text_fail_at < 600:
+            return None
+        # Render (bulut) ortak IP'si sürekli limit dolu olduğu için orada
+        # beklemeden tek deneme yapılır; yerelde bekleyerek denenir
+        import os
+        is_cloud = bool(os.environ.get("RENDER"))
 
         tone_desc = {
             "bilgilendirici": "bilgilendirici, açık ve akıcı",
@@ -225,14 +304,15 @@ def _try_pollinations(topic: str, target_words: int, tone: str,
                     {"role": "user",
                      "content": prompt + f"\nToplam en az {target_words} kelime yaz."}]}
             # Ücretsiz limit: ağ başına 45 sn'de 1 yanıt — doluysa bekleyip dene
-            for attempt in range(3):
+            max_attempts = 1 if is_cloud else 3
+            for attempt in range(max_attempts):
                 r = httpx.post("https://text.pollinations.ai/", json=p,
                                timeout=90,
                                headers={"User-Agent": "UmutAIVideo/1.0"})
                 print(f"[ANLATIM] metin servisi: durum {r.status_code} "
-                      f"(deneme {attempt + 1}/3)", flush=True)
+                      f"(deneme {attempt + 1}/{max_attempts})", flush=True)
                 if r.status_code == 402:
-                    if attempt < 2:
+                    if attempt < max_attempts - 1 and not is_cloud:
                         wait = 45.0
                         try:
                             wait = float(r.headers.get("retry-after") or 0) or wait
@@ -244,11 +324,13 @@ def _try_pollinations(topic: str, target_words: int, tone: str,
                         wait = max(5.0, min(wait, 55.0))
                         time.sleep(wait)
                         continue
+                    globals()["_text_fail_at"] = time.time()
                     return None
                 if r.status_code != 200:
                     return None
                 break
             else:
+                globals()["_text_fail_at"] = time.time()
                 return None
             print(f"[ANLATIM] metin alındı: {len(r.text.split())} kelime",
                   flush=True)
@@ -309,6 +391,7 @@ def generate(topic: str, seconds: int = 60, tone: str = "bilgilendirici",
     seconds = max(15, min(int(seconds), 600))
 
     kw_list = [k.strip() for k in re.split(r"[,;]", keywords) if k.strip()]
+    explicit_kw = bool(kw_list)  # kullanıcı gerçekten anahtar kelime verdi mi?
     if not kw_list:
         kw_list = _keywords_from_topic(topic)
 
@@ -318,7 +401,7 @@ def generate(topic: str, seconds: int = 60, tone: str = "bilgilendirici",
     if allow_ollama:
         paras = _try_pollinations(topic, target_words, tone, kw_list)
         if paras:
-            paras = _fit_length(paras, target_words)
+            paras = _fix_caps(_fit_length(paras, target_words), topic)
             text = "\n\n".join(paras)
             return {"text": text, "paragraphs": paras, "generator": "ai",
                     "words": sum(len(p.split()) for p in paras)}
@@ -327,7 +410,7 @@ def generate(topic: str, seconds: int = 60, tone: str = "bilgilendirici",
     if allow_ollama:
         paras = _try_ollama(topic, target_words, tone, kw_list)
         if paras:
-            paras = _fit_length(paras, target_words)
+            paras = _fix_caps(_fit_length(paras, target_words), topic)
             text = "\n\n".join(paras)
             return {"text": text, "paragraphs": paras, "generator": "ollama",
                     "words": sum(len(p.split()) for p in paras)}
@@ -335,7 +418,9 @@ def generate(topic: str, seconds: int = 60, tone: str = "bilgilendirici",
     # 3) Şablonlar (çevrimdışı son çare): cümleler sırayla, tekrarsız kullanılır
     rng = random.Random(f"{topic}|{tone}|{seconds}")
     intros = INTRO[tone]
-    bodies = BODY[tone]
+    # Anahtar kelime verildiyse {kw} içeren, verilmediyse yalnızca {topic}
+    # içeren cümleler kullanılır (anlamsız tekrarlar önlenir)
+    bodies = KW_BODIES if explicit_kw else BODY_NO_KW[tone]
     outros = OUTRO[tone]
 
     paragraphs: list[str] = [rng.choice(intros).format(topic=topic)]
@@ -355,12 +440,19 @@ def generate(topic: str, seconds: int = 60, tone: str = "bilgilendirici",
         template = deck.pop()
         kw = kw_list[used_kw % len(kw_list)]
         used_kw += 1
-        para = template.format(topic=topic, kw=kw)
+        para = template.format(topic=topic, kw=kw, de=_da_de(kw))
         if para in paragraphs[-2:]:
             continue
         paragraphs.append(para)
 
-    paragraphs.append(rng.choice(outros).format(topic=topic, kw=kw_list[-1]))
+    # Cümle başındaki konu ve anahtar kelimelerin ilk harfi büyütülür
+    paragraphs = _fix_caps(paragraphs, topic)
+    if explicit_kw:
+        for term in kw_list:
+            paragraphs = _fix_caps(paragraphs, term)
+    paragraphs.append(_fix_caps([rng.choice(outros).format(topic=topic,
+                                                            kw=kw_list[-1])],
+                                topic)[0])
 
     # Çok kısa konularda giriş tekrarını engelle
     text = "\n\n".join(paragraphs)
