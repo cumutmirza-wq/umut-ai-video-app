@@ -177,6 +177,8 @@ async function generateNarration(prefix) {
     updateWords(prefix);
     toast(r.generator === "ollama"
       ? "Anlatım oluşturuldu ✍️"
+      : r.generator === "wikipedia"
+      ? "Anlatım Wikipedia bilgileriyle hazır 📚 — dilediğiniz gibi düzenleyebilirsiniz"
       : "Anlatım hazır — dilediğiniz gibi düzenleyebilirsiniz ✍️");
     // Metin üretilir üretilmez konuya uygun görseller de kendiliğinden bulunsun
     // (Yapay zekâ kaynağı yavaş olduğu için yalnızca internet kaynağında otomatik)

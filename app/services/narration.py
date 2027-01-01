@@ -1,9 +1,11 @@
 """Türkçe anlatım metni üretimi.
 
-Üç ücretsiz yol sunar (sırasıyla denenir):
-1) Ücretsiz, anahtarsız metin servisi (Pollinations) — en kaliteli anlatım
-2) Bilgisayarda kurulu Ollama (açık kaynak, yerel LLM) varsa onu kullanır.
-3) Yoksa; konu, ton ve anahtar kelimelerden Türkçe cümle şablonlarıyla anlatım üretir.
+Ücretsiz kaynakları sırasıyla kullanır:
+1) Wikipedia'dan konuyla ilgili gerçek bilgi çekilir (anahtarsız, ücretsiz)
+2) Bu bilgi kaynak olarak ücretsiz metin servisine (Pollinations) verilir
+3) Bilgisayarda kurulu Ollama varsa onu kullanır
+4) İkisi de yoksa Wikipedia'nın gerçek bilgisiyle giriş/kapanış şablonları
+   birleştirilir; hiçbiri yoksa yalnızca şablonlar kullanılır.
 
 Üretilen metin video oluşturulmadan önce arayüzde düzenlenebilir.
 """
@@ -164,6 +166,98 @@ STOPWORDS = {
 # Son402 (limit) hatasının zamanı —10 dk soğukluk için
 _text_fail_at = 0.0
 
+# Wikipedia önbelleği (aynı konu tekrar sorulmasın diye)
+_wiki_cache: dict[str, str | None] = {}
+
+# Wikipedia robot politikası iletişim bilgisi içeren UA ister (403 önlemi)
+_WIKI_UA = {
+    "User-Agent": "UmutAIVideo/1.0 (https://github.com/cumutmirza-wq/"
+                  "umut-ai-video; umutmirza@gmail.com)",
+    "Accept": "application/json",
+}
+
+
+def _wikipedia(topic: str, max_chars: int = 5000) -> str | None:
+    """Türkçe Wikipedia'dan konuyla ilgili gerçek bilgi metni çeker.
+
+    Anahtar gerektirmez, ücretsiz ve açıktır. Sonuç önbelleğe alınır.
+    """
+    key = (topic or "").strip().lower()
+    if not key:
+        return None
+    if key in _wiki_cache:
+        return _wiki_cache[key]
+    try:
+        import httpx
+
+        # Önce doğru makale başlığını ara
+        r = httpx.get(
+            "https://tr.wikipedia.org/w/api.php",
+            params={"action": "query", "list": "search", "srsearch": topic,
+                    "format": "json", "srlimit": 1, "utf8": 1},
+            headers=_WIKI_UA, timeout=20,
+        )
+        hits = (r.json().get("query", {}).get("search") or [])
+        if not hits:
+            _wiki_cache[key] = None
+            return None
+        title = hits[0]["title"]
+
+        # Makale özetini (düz metin) al
+        r2 = httpx.get(
+            "https://tr.wikipedia.org/w/api.php",
+            params={"action": "query", "prop": "extracts", "explaintext": 1,
+                    "exsectionformat": "plain", "titles": title,
+                    "format": "json", "redirects": 1},
+            headers=_WIKI_UA, timeout=20,
+        )
+        pages = r2.json().get("query", {}).get("pages") or {}
+        text = next(iter(pages.values())).get("extract", "") if pages else ""
+        # Bölüm başlıklarını ("== Tarih ==") temizle
+        text = re.sub(r"^\s*=+[^=\n]+=+\s*$", "", text, flags=re.M)
+        text = re.sub(r"\n{3,}", "\n\n", text).strip()
+        # Giriş paragrafı + ilk birkaç bölüm yeterli
+        text = text[:max_chars].strip()
+        out = text if len(text.split()) >= 30 else None
+        _wiki_cache[key] = out
+        if out:
+            print(f"[ANLATIM] Wikipedia bilgisi alındı: {title} "
+                  f"({len(out.split())} kelime)", flush=True)
+        return out
+    except Exception:
+        _wiki_cache[key] = None
+        return None
+
+
+def _wiki_paragraphs(facts: str, target_words: int) -> list[str]:
+    """Wikipedia metnini cümle bütünlüğü bozulmadan paragraflara böler."""
+    # Cümlelere böl, tek kelimelik artıkları at
+    plain = " ".join(facts.split())
+    sents = re.split(r"(?<=[.!?…])\s+", plain)
+    sents = [s.strip() for s in sents if len(s.split()) >= 5]
+    if not sents:
+        return []
+    # Cümleleri ~35 kelimelik paragraflara grupla
+    paras: list[str] = []
+    buf: list[str] = []
+    for s in sents:
+        buf.append(s)
+        if sum(len(x.split()) for x in buf) >= 35:
+            paras.append(" ".join(buf))
+            buf = []
+    if buf:
+        paras.append(" ".join(buf))
+    # Hedef uzunluğa sığdır (fazlaysa sondan kırp — cümleler bütün kalır)
+    limit = int(target_words * 1.3)
+    out: list[str] = []
+    total = 0
+    for p in paras:
+        if total + len(p.split()) > limit and out:
+            break
+        out.append(p)
+        total += len(p.split())
+    return out
+
 
 def _keywords_from_topic(topic: str) -> list[str]:
     words = re.findall(r"[A-Za-zÇĞİÖŞÜçğıöşü0-9]+", topic.lower())
@@ -242,7 +336,7 @@ def _fit_length(paras: list[str], target_words: int) -> list[str]:
 
 
 def _try_pollinations(topic: str, target_words: int, tone: str,
-                      keywords: list[str]) -> list[str] | None:
+                      keywords: list[str], facts: str = "") -> list[str] | None:
     """Ücretsiz, anahtarsız metin servisi ile anlatım üretir.
 
     Aynı sağlayıcıdan görsel üretimi de kullandığımız (Pollinations) ücretsiz
@@ -268,8 +362,15 @@ def _try_pollinations(topic: str, target_words: int, tone: str,
         }.get(tone, "bilgilendirici")
         kw_line = (f"Bu kelimeleri metinde doğal biçimde geçir: "
                    f"{', '.join(keywords[:6])}.\n" if keywords else "")
+        # Wikipedia'dan çekilen gerçek bilgi varsa onu kaynak olarak ver
+        fact_line = ""
+        if facts:
+            fact_line = ("Aşağıdaki Wikipedia bilgilerini kaynak olarak kullan, "
+                         "yalnızca buradaki gerçekleri yaz:\n"
+                         f"{facts[:2600]}\n\n")
         prompt = (
             f"Konu: {topic}\n"
+            + fact_line
             + kw_line
             + f"Bu konuda yaklaşık {target_words} kelimelik (en fazla "
             f"{int(target_words * 1.4)} kelimelik), {tone_desc} tonunda "
@@ -343,7 +444,8 @@ def _try_pollinations(topic: str, target_words: int, tone: str,
         return None
 
 
-def _try_ollama(topic: str, target_words: int, tone: str, keywords: list[str]) -> list[str] | None:
+def _try_ollama(topic: str, target_words: int, tone: str, keywords: list[str],
+                facts: str = "") -> list[str] | None:
     """Yerel Ollama LLM ile anlatım üretir; bulunamazsa None döner."""
     try:
         from .env import ollama_status
@@ -352,10 +454,13 @@ def _try_ollama(topic: str, target_words: int, tone: str, keywords: list[str]) -
             return None
         import httpx
 
+        fact_line = (f"Aşağıdaki Wikipedia bilgilerini kaynak olarak kullan:\n"
+                     f"{facts[:2600]}\n\n") if facts else ""
         prompt = (
             "Sen profesyonel bir Türkçe video senaristisin. "
             f"Aşağıdaki konuda yaklaşık {target_words} kelimelik, {tone} tonda bir video anlatımı yaz.\n"
             f"Konu: {topic}\n"
+            + fact_line
             + (f"Anahtar kelimeler: {', '.join(keywords)}\n" if keywords else "")
             + "Yazıyı giriş, gelişme ve kapanış olmak üzere 5-8 paragrafa böl. "
             "Her paragrafı boş satırla ayır. Başlık, madde imi veya tırnak kullanma. "
@@ -397,9 +502,13 @@ def generate(topic: str, seconds: int = 60, tone: str = "bilgilendirici",
 
     target_words = int(seconds * 2.15)  # Türkçe seslendirmede ~2.15 kelime/sn
 
+    # 0) Wikipedia'dan gerçek bilgi çek (ücretsiz, anahtarsız) —
+    #    hem yapay zekâya kaynak olur hem de şablon yerine gerçek bilgi verir
+    facts = _wikipedia(topic)
+
     # 1) Ücretsiz çevrimiçi anlatım (anahtarsız) — en doğal sonuç
     if allow_ollama:
-        paras = _try_pollinations(topic, target_words, tone, kw_list)
+        paras = _try_pollinations(topic, target_words, tone, kw_list, facts)
         if paras:
             paras = _fix_caps(_fit_length(paras, target_words), topic)
             text = "\n\n".join(paras)
@@ -408,14 +517,31 @@ def generate(topic: str, seconds: int = 60, tone: str = "bilgilendirici",
 
     # 2) Yerel Ollama (kuruluysa)
     if allow_ollama:
-        paras = _try_ollama(topic, target_words, tone, kw_list)
+        paras = _try_ollama(topic, target_words, tone, kw_list, facts)
         if paras:
             paras = _fix_caps(_fit_length(paras, target_words), topic)
             text = "\n\n".join(paras)
             return {"text": text, "paragraphs": paras, "generator": "ollama",
                     "words": sum(len(p.split()) for p in paras)}
 
-    # 3) Şablonlar (çevrimdışı son çare): cümleler sırayla, tekrarsız kullanılır
+    rng = random.Random(f"{topic}|{tone}|{seconds}")
+
+    # 3) Wikipedia gerçek bilgisi varsa: giriş/gelişme kendi cümlelerimiz,
+    #    gelişme paragrafları Wikipedia'nın gerçek bilgileri
+    if facts:
+        wiki_body = _wiki_paragraphs(facts, target_words)
+        if len(wiki_body) >= 2:
+            paragraphs = [rng.choice(INTRO[tone]).format(topic=topic)]
+            paragraphs += wiki_body
+            paragraphs.append(_fix_caps([rng.choice(OUTRO[tone]).format(
+                topic=topic, kw=kw_list[-1])], topic)[0])
+            paragraphs = _fix_caps(paragraphs, topic)
+            text = "\n\n".join(paragraphs)
+            return {"text": text, "paragraphs": paragraphs,
+                    "generator": "wikipedia",
+                    "words": sum(len(p.split()) for p in paragraphs)}
+
+    # 4) Şablonlar (çevrimdışı son çare): cümleler sırayla, tekrarsız kullanılır
     rng = random.Random(f"{topic}|{tone}|{seconds}")
     intros = INTRO[tone]
     # Anahtar kelime verildiyse {kw} içeren, verilmediyse yalnızca {topic}
