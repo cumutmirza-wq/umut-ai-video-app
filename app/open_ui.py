@@ -53,13 +53,20 @@ def _app_window_opened() -> bool:
 
 
 def open_app_window() -> None:
+    # Chrome zaten çalışırken --app isteği mevcut süreçte kaybolur ve pencere
+    # açılmaz. Bu yüzden uygulamaya özel bir profil dizini kullanılır; böylece
+    # masaüstü kısayolu her koşulda kendi penceresini açar.
+    profile = os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~")),
+                           "UmutAIVideo", "Profile")
     for path in BROWSERS:
         if os.path.exists(path):
             try:
                 import subprocess
-                subprocess.Popen([path, f"--app={URL}"],
-                                 stdout=subprocess.DEVNULL,
-                                 stderr=subprocess.DEVNULL)
+                subprocess.Popen(
+                    [path, f"--app={URL}", f"--user-data-dir={profile}"],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                )
                 # Chrome bazı durumlarda --app penceresi açmaz: 4 sn bekle,
                 # açılmadıysa normal pencere olarak aç (yine de uygulama görünsün).
                 for _ in range(8):
